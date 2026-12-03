@@ -141,12 +141,37 @@ import { MODOS, Modo, hoy, numero, unidadDeHoy } from './matriz';
                   <header class="cabeza-rubro">
                     <h2 [id]="'rubro-' + r.rubro.id">{{ r.rubro.nombre }}</h2>
                     <span class="peso cifras">{{ numero(r.rubro.peso) }} %</span>
-                    <p class="dato-suave detalle">
-                      {{ t('forma.' + r.rubro.forma) }}
-                      @if (r.rubro.criterios.length) {
-                        · {{ t('criterios', { cantidad: r.rubro.criterios.length }) }}
+                    <div class="detalle">
+                      <p class="dato-suave">
+                        {{ t('forma.' + r.rubro.forma) }}
+                        @if (r.rubro.criterios.length) {
+                          · {{ t('criterios', { cantidad: r.rubro.criterios.length }) }}
+                        }
+                      </p>
+                      <!-- RF-112: todas las actividades del rubro para un alumno, de un jalón. -->
+                      @if (
+                        r.rubro.comportamiento !== 'asistencia' &&
+                        r.actividades.length > 0 &&
+                        activos() > 0
+                      ) {
+                        <a
+                          class="enlace por-alumno"
+                          [routerLink]="[
+                            '/grupos',
+                            id(),
+                            'periodos',
+                            m.periodoId,
+                            'rubros',
+                            r.rubro.id,
+                            'por-alumno',
+                          ]"
+                          [attr.aria-label]="t('porAlumnoDe', { rubro: r.rubro.nombre })"
+                        >
+                          <app-icono nombre="persona" />
+                          {{ t('porAlumno') }}
+                        </a>
                       }
-                    </p>
+                    </div>
                   </header>
                   @if (r.rubro.comportamiento === 'asistencia') {
                     <p class="sin-actividades asistencia cifras">
@@ -393,7 +418,19 @@ import { MODOS, Modo, hoy, numero, unidadDeHoy } from './matriz';
 
     .detalle {
       grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      column-gap: var(--espacio-3);
       font-size: var(--texto-sm);
+    }
+
+    .por-alumno {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--espacio-1);
+      min-block-size: var(--tactil-minimo);
     }
 
     .sin-actividades {

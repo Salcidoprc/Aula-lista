@@ -1,6 +1,6 @@
 # SPEC-03: Evaluación y captura
 
-**Estado:** Aprobada para desarrollo · **Requerimientos:** RF-030 a RF-039, RF-110, RF-111, RNF-010, RNF-014
+**Estado:** Aprobada para desarrollo · **Requerimientos:** RF-030 a RF-039, RF-110 a RF-112, RNF-010, RNF-014
 
 ## Objetivo
 
@@ -15,6 +15,7 @@ Que capturar una calificación tome un toque y que el docente nunca pierda lo ca
 - Como docente, quiero que un rubro como Exposición tenga criterios propios (información, presentación, dominio del tema) con su porcentaje.
 - Como docente, quiero armar equipos en mi grupo y calificar una actividad por equipo, o a cada integrante por separado si así lo decido.
 - Como docente, quiero anotar en el momento que un alumno participó o se distrajo, para usarlo al cerrar el periodo.
+- Como docente, quiero elegir un rubro y un alumno y capturarle todas las actividades de ese rubro de un jalón (por ejemplo las 15 de Actividades), y pasar al siguiente alumno, cuando reviso cuadernos o portafolios alumno por alumno.
 - Como docente, quiero buscar rápido a un alumno en clase y darle una participación que le sume puntos extra a su calificación del periodo, con el valor que yo elija para el grupo.
 
 ## Escala y cálculo
@@ -71,6 +72,15 @@ Puntos que el docente da en clase y que se suman encima de la calificación ordi
 
 **Dónde se ven los puntos:** la pantalla de participaciones muestra a todos los planes cuántas lleva cada alumno y sus puntos (participaciones × valor), porque es la captura. La calificación con los puntos sumados sale donde salen los promedios (Pro, RN-097): en la tabla, una columna "Extra" antes de la calificación de la unidad cuando alguien tiene participaciones; en la ficha del alumno, un renglón "Participaciones extra" bajo los rubros.
 
+## Captura por alumno
+
+| ID | Regla |
+| --- | --- |
+| RN-127 | La captura por alumno existe para cada rubro con comportamiento `actividades` que tenga al menos una actividad. Muestra solo a los alumnos activos, ordenados por número de lista; el alumno se elige de la lista del grupo y cambia sin salir de la pantalla. Cambiar de alumno no se anima (reglas/07, acción repetida). |
+| RN-128 | Cada actividad se captura con la forma de su rubro: número (RN-118), ✓/✗ (RN-118) o un campo por criterio con su resultado (RN-112, RN-119). "No entregó" y "Exento" funcionan igual que en la vista por actividad. Se valida y se guarda igual: primero en el dispositivo y luego en el servidor, también sin conexión (RF-037). |
+| RN-129 | En una actividad por equipo, lo que se captura aquí es un ajuste solo de ese alumno (RN-115): la celda queda "Ajustada" y "Usar la del equipo" la regresa a la calificación de su equipo. La fila dice si la calificación viene del equipo. |
+| RN-130 | Mientras la unidad admita captura se puede usar, también en cierre (RN-037). Con la unidad cerrada (RN-038) o el grupo archivado, la pantalla es de solo lectura. Si el grupo es Pro (RN-097) se ve el promedio del alumno en el rubro, que cambia al capturar; en Gratis solo se ve lo capturado. |
+
 ## Captura
 
 Diseño y transiciones según `reglas/07-diseno-y-movimiento.md` (Impeccable como base, mejorado con los skills de animación y diseño); los movimientos de este módulo están en su catálogo.
@@ -80,6 +90,7 @@ Diseño y transiciones según `reglas/07-diseno-y-movimiento.md` (Impeccable com
 - **Equipos del grupo:** crear equipos, mover alumnos entre equipos y ver quién no tiene equipo.
 - **Vista de tabla (computadora):** alumnos por actividades con navegación por teclado (flechas, Enter, Tab) y pegado desde Excel.
 - **Vista por alumno:** desde la ficha, sus calificaciones por rubro, promedio actual y notas.
+- **Captura por alumno (celular y computadora, RF-112):** desde un rubro de Calificaciones, "Capturar por alumno". Arriba, el alumno elegido con su número de lista, un selector con todo el grupo y flechas para el anterior y el siguiente; abajo, las actividades del rubro en el mismo orden que en Calificaciones, cada una con su nombre, su fecha y su celda. Escribir y confirmar pasa a la siguiente actividad; en la última, el foco va al botón "Siguiente alumno". El teclado rápido (10 a 5, No entregó, Exento) actúa sobre la actividad activa y avanza, igual que en la vista por actividad. Ver RN-127 a RN-130.
 - Cada celda guarda al salir del campo, en IndexedDB primero y luego en el servidor. No hay botón "Guardar".
 - Indicador de sincronización siempre visible (ver `02-arquitectura.md`, Sincronización sin conexión).
 
@@ -100,6 +111,8 @@ Diseño y transiciones según `reglas/07-diseno-y-movimiento.md` (Impeccable com
 | `POST /api/v1/grupos/{id}/participaciones` | Da una participación `{id, alumnoId, fecha}` (RN-122); sin fecha, hoy. Un `id` que ya llegó responde la guardada |
 | `DELETE /api/v1/participaciones/{id}` | Quita una participación (RN-125). Una que no existe o es ajena responde 404 |
 | `POST /api/v1/sincronizacion` | Recibe la cola sin conexión (hasta 100 cambios con UUID único; ver arquitectura). Responde `aplicadas` y `rechazadas` con su código y la celda vigente |
+
+La captura por alumno (RF-112) no tiene ruta propia: lee la matriz del periodo y manda sus celdas por la misma cola con `vista: "alumno"`, que solo alimenta la métrica de captura (SPEC-09).
 
 Códigos de error de este módulo: `pesos_no_suman_100`, `pesos_criterios_no_suman_100`, `rubros_invalidos`, `criterios_invalidos`, `tipo_rubro_invalido`, `forma_invalida`, `minima_invalida`, `forma_con_calificaciones`, `borrado_requiere_confirmacion`, `periodo_en_cierre`, `periodo_cerrado`, `periodo_con_rubros`, `actividad_invalida`, `fecha_fuera_de_unidad`, `rubro_sin_actividades`, `calificacion_fuera_de_rango`, `calificacion_invalida`, `calificacion_menor_a_minima`, `calificaciones_menores_a_minima`, `marca_invalida`, `criterio_inexistente`, `celda_inexistente`, `equipos_invalidos`, `nota_invalida`, `participacion_invalida`, `alumno_dado_de_baja`, `grupo_con_calificaciones` (borrar grupo, SPEC-02) y `unidad_con_datos` (quitar una unidad con rubros, SPEC-02).
 
@@ -136,6 +149,12 @@ Códigos de error de este módulo: `pesos_no_suman_100`, `pesos_criterios_no_sum
 - Dado un docente sin conexión, cuando da 5 participaciones y quita 1, entonces al volver la red el servidor tiene 4 y ninguna duplicada.
 - Dada una boleta generada de un alumno con 3 participaciones de 0.25, entonces la boleta y el Excel muestran 3 participaciones y 0.75 puntos extra.
 - Dada una unidad cerrada, cuando el docente intenta dar una participación con fecha en ella, entonces se rechaza con `periodo_cerrado`.
+- Dado un rubro Actividades con 15 actividades, cuando el docente abre "Capturar por alumno" y elige a un alumno, entonces ve las 15 actividades con su celda y puede capturarlas todas sin salir de la pantalla (RF-112, RN-127).
+- Dado que el docente captura la última actividad de un alumno, cuando confirma, entonces el foco pasa a "Siguiente alumno" y al tocarlo la pantalla muestra al siguiente por número de lista (RN-127).
+- Dado un rubro por cumplimiento, cuando el docente marca ✓ en una actividad desde la captura por alumno, entonces esa celda vale 10 y la vista por actividad muestra lo mismo (RN-128).
+- Dado un rubro con criterios, cuando el docente captura 9, 8 y 10 en los criterios 40/30/30 de una actividad, entonces el resultado de esa actividad es 9.00 (RN-112, RN-128).
+- Dada una actividad por equipo con el equipo calificado con 9, cuando el docente captura 7 a un integrante desde la captura por alumno, entonces solo él queda con 7 y marcado como ajustado; "Usar la del equipo" lo regresa a 9 (RN-129).
+- Dada una unidad cerrada, cuando el docente abre la captura por alumno, entonces ve las calificaciones sin poder cambiarlas (RN-130).
 - Dada la vista por actividad en un Android de gama baja, entonces capturar 30 calificaciones con los botones rápidos toma menos de 90 segundos en prueba de usabilidad.
 
 ## Fuera de alcance

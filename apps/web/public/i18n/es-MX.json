@@ -475,7 +475,8 @@
     "adminTiposRubro": "Tipos de rubro",
     "adminProductos": "Productos y precios",
     "adminAuditoria": "Auditoría",
-    "participaciones": "Participaciones"
+    "participaciones": "Participaciones",
+    "capturaPorAlumno": "Captura por alumno"
   },
   "ciclo": {
     "volver": "Volver",
@@ -1008,6 +1009,8 @@
       "cumplimiento": "Cumplió o no cumplió"
     },
     "criterios": "{{cantidad}} criterios",
+    "porAlumno": "Capturar por alumno",
+    "porAlumnoDe": "Capturar {{rubro}} por alumno",
     "sinActividades": "Sin actividades todavía.",
     "asistencia": "Se calcula con la lista del grupo. Días con lista: {{tomas}}.",
     "pasarLista": "Pasar lista",
@@ -1171,6 +1174,39 @@
       "cancelar": "Cancelar ajuste"
     },
     "sinCalificacion": "sin calificación"
+  },
+  "capturaAlumno": {
+    "volver": "Calificaciones",
+    "reintentar": "Intentar de nuevo",
+    "cargando": "Cargando la captura por alumno",
+    "subtitulo": "Captura por alumno",
+    "sinAlumnos": "Este grupo no tiene alumnos activos.",
+    "sinActividades": {
+      "titulo": "Este rubro no tiene actividades",
+      "texto": "Crea sus actividades desde Calificaciones con \"Nueva actividad\" y vuelve aquí para capturarlas por alumno."
+    },
+    "elegir": "Alumno",
+    "anterior": "Alumno anterior",
+    "siguiente": "Alumno siguiente",
+    "posicion": "Alumno {{n}} de {{total}}",
+    "avance": "{{capturadas}} de {{total}} actividades capturadas",
+    "promedio": "Promedio del rubro",
+    "lista": "Actividades de {{alumno}}",
+    "calificacionDe": "Calificación de {{actividad}}",
+    "soloLectura": "Esta unidad está cerrada: puedes consultar las calificaciones, pero ya no cambiarlas.",
+    "siguienteAlumno": "Siguiente alumno",
+    "ultimo": "Es el último alumno de la lista.",
+    "terminar": "Volver a Calificaciones",
+    "equipo": {
+      "porEquipo": "Por equipo ({{equipo}}). Lo que captures aquí es solo para este alumno.",
+      "delEquipo": "Calificación del equipo {{equipo}}. Si la cambias, queda ajustada solo para este alumno.",
+      "ajustado": "Ajustado, aparte del equipo {{equipo}}"
+    },
+    "teclado": {
+      "titulo": "Teclado rápido",
+      "para": "Para",
+      "listo": "Todas capturadas. Toca una actividad para cambiarla."
+    }
   },
   "tabla": {
     "volver": "Calificaciones",
