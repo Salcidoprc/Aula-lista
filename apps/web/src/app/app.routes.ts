@@ -99,6 +99,12 @@ export const routes: Routes = [
         loadComponent: () => import('./docente/evaluacion/rubros').then((m) => m.Rubros),
       },
       {
+        path: ':id/periodos/:periodoId/rubros/:rubroId/por-alumno',
+        title: 'titulos.capturaPorAlumno',
+        loadComponent: () =>
+          import('./docente/evaluacion/captura-alumno').then((m) => m.CapturaAlumno),
+      },
+      {
         path: ':id/periodos/:periodoId/actividades/:actividadId',
         title: 'titulos.captura',
         loadComponent: () => import('./docente/evaluacion/captura').then((m) => m.Captura),
