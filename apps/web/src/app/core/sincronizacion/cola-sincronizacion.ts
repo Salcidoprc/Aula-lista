@@ -240,13 +240,15 @@ export class ColaSincronizacion {
 
   /**
    * Una participación extra (SPEC-03, RF-111): se guarda en el dispositivo y la cola la manda cuando hay red. Cada una
-   * es un registro con su id, así que reenviarla no la duplica (02-arquitectura).
+   * es un registro con su id, así que reenviarla no la duplica (02-arquitectura). Una negativa viaja con su
+   * observación (RN-131).
    */
   async darParticipacion(
     grupoId: string,
     alumnoId: string,
     fecha: string,
     id: string = crypto.randomUUID(),
+    negativa?: { observacion: string },
   ): Promise<ParticipacionEnCola> {
     const pendiente: ParticipacionEnCola = {
       id,
@@ -255,6 +257,7 @@ export class ColaSincronizacion {
       fecha,
       creado: Date.now(),
       operacion: 'dar',
+      ...(negativa ? { negativa: true, observacion: negativa.observacion } : {}),
     };
     await this.almacen.encolarParticipacion(pendiente);
     await this.contar();
@@ -395,7 +398,14 @@ export class ColaSincronizacion {
         if (pendiente.operacion === 'dar') {
           await this.api.invoke(darParticipacion, {
             id: pendiente.grupoId,
-            body: { id: pendiente.id, alumnoId: pendiente.alumnoId, fecha: pendiente.fecha },
+            body: {
+              id: pendiente.id,
+              alumnoId: pendiente.alumnoId,
+              fecha: pendiente.fecha,
+              ...(pendiente.negativa
+                ? { negativa: true, observacion: pendiente.observacion ?? '' }
+                : {}),
+            },
           });
         } else {
           await this.api.invoke(quitarParticipacion, { id: pendiente.id });

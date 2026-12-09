@@ -79,7 +79,7 @@ public sealed record ResultadoPeriodo(
     decimal PuntosExtra = 0m);
 
 /// <summary>
-/// Cálculo de calificaciones (RN-032 a RN-035, RN-102 a RN-104, RN-112, RN-118, RN-119, RN-123, RN-124). Decimales exactos sin redondeos
+/// Cálculo de calificaciones (RN-032 a RN-035, RN-102 a RN-104, RN-112, RN-118, RN-119, RN-123, RN-124, RN-131). Decimales exactos sin redondeos
 /// intermedios; su gemelo en el frontend (<c>core/calculo</c>) pasa los mismos vectores de prueba (RN-036).
 /// </summary>
 public static class Calculo
@@ -172,11 +172,13 @@ public static class Calculo
     /// <summary>
     /// RN-033 y RN-034: rubros con datos ponderados por su peso; los sin datos reparten el suyo. RN-124: encima de esa
     /// calificación ordinaria (ya sin bajar de la mínima) se suman los puntos de las <paramref name="participaciones"/>,
-    /// sin pasar de 10; sin calificación ordinaria no hay calificación.
+    /// sin pasar de 10; sin calificación ordinaria no hay calificación. RN-131: las <paramref name="negativas"/> restan
+    /// lo mismo que vale una participación, aunque bajen la ordinaria, pero nunca por debajo de la mínima.
     /// </summary>
-    public static ResultadoPeriodo Periodo(IReadOnlyList<RubroCalculo> rubros, ConfiguracionCalculo configuracion, int participaciones = 0)
+    public static ResultadoPeriodo Periodo(
+        IReadOnlyList<RubroCalculo> rubros, ConfiguracionCalculo configuracion, int participaciones = 0, int negativas = 0)
     {
-        var puntos = ReglasParticipacion.Puntos(participaciones, configuracion.ValorParticipacion);
+        var puntos = ReglasParticipacion.Puntos(new ConteoParticipaciones(participaciones, negativas), configuracion.ValorParticipacion);
         var resultados = new List<ResultadoRubro>();
         var sinDatos = new List<Guid>();
         decimal suma = 0m, pesos = 0m;
@@ -206,9 +208,10 @@ public static class Calculo
         }
 
         var exacto = suma / pesos;
-        if (puntos > 0m)
+        if (puntos != 0m)
         {
-            exacto = Math.Min(Maximo, Math.Max(configuracion.CalifMinima, exacto) + puntos); // RN-124
+            // RN-124 y RN-131: entre la mínima y 10.
+            exacto = Math.Min(Maximo, Math.Max(configuracion.CalifMinima, Math.Max(configuracion.CalifMinima, exacto) + puntos));
         }
 
         var periodo = Math.Max(configuracion.CalifMinima, Redondear(exacto, 2, Grupos.Redondeo.Cercano)); // RN-034

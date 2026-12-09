@@ -5,7 +5,7 @@ using Npgsql;
 
 namespace Aulisima.Pruebas.Integracion;
 
-/// <summary>Criterios de aceptación de las participaciones extra (SPEC-03, RN-121 a RN-126, ADR-0019).</summary>
+/// <summary>Criterios de aceptación de las participaciones extra (SPEC-03, RN-121 a RN-126, RN-131, ADR-0019, ADR-0021).</summary>
 [Collection(ColeccionBaseDeDatos.Nombre)]
 public sealed class Spec03ParticipacionesPruebas(BaseDeDatosFixture baseDeDatos) : IDisposable
 {
@@ -65,6 +65,108 @@ public sealed class Spec03ParticipacionesPruebas(BaseDeDatosFixture baseDeDatos)
 
         Assert.Equal(JsonValueKind.Null, resultado.GetProperty("periodo").ValueKind);
         Assert.Equal(0.30m, resultado.GetProperty("puntosExtra").GetDecimal());
+    }
+
+    [Fact]
+    public async Task RN131_NegativaSinObservacion_SeRechaza()
+    {
+        var g = await PrepararAsync(1);
+
+        var sinTexto = await g.Cliente.PostAsJsonAsync(
+            $"/api/v1/grupos/{g.GrupoId}/participaciones", new { id = Guid.NewGuid(), alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true, observacion = "   " });
+        var sinCampo = await g.Cliente.PostAsJsonAsync(
+            $"/api/v1/grupos/{g.GrupoId}/participaciones", new { id = Guid.NewGuid(), alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true });
+
+        Assert.Equal("observacion_requerida", await CodigoAsync(sinTexto));
+        Assert.Equal("observacion_requerida", await CodigoAsync(sinCampo));
+        Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM participacion WHERE alumno_id = '{g.Alumnos[0]}'"));
+    }
+
+    [Fact]
+    public async Task RN131_NegativasRestanDelExtra_YSuObservacionQuedaEnLaFicha()
+    {
+        var g = await PrepararAsync(1);
+        await CalificarAsync(g, g.Alumnos[0], 8m);
+        for (var i = 0; i < 5; i++)
+        {
+            await DarAsync(g, g.Alumnos[0], Lunes);
+        }
+
+        var negativa = Guid.NewGuid();
+        var respuesta = await g.Cliente.PostAsJsonAsync(
+            $"/api/v1/grupos/{g.GrupoId}/participaciones",
+            new { id = negativa, alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true, observacion = "Interrumpió la exposición de su equipo" });
+        var repetida = await g.Cliente.PostAsJsonAsync(
+            $"/api/v1/grupos/{g.GrupoId}/participaciones",
+            new { id = negativa, alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true, observacion = "Interrumpió la exposición de su equipo" });
+        await g.Cliente.PostAsJsonAsync(
+            $"/api/v1/grupos/{g.GrupoId}/participaciones",
+            new { id = Guid.NewGuid(), alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true, observacion = "No trajo material" });
+
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, repetida.StatusCode);
+        var matriz = await MatrizAsync(g);
+        var resultado = Resultado(matriz, g.Alumnos[0]);
+        Assert.Equal(8.30m, resultado.GetProperty("periodo").GetDecimal());
+        Assert.Equal(0.30m, resultado.GetProperty("puntosExtra").GetDecimal());
+        var conteo = Assert.Single(matriz.GetProperty("participaciones").EnumerateArray());
+        Assert.Equal(5, conteo.GetProperty("cantidad").GetInt32());
+        Assert.Equal(2, conteo.GetProperty("negativas").GetInt32());
+
+        var notas = await g.Cliente.GetFromJsonAsync<JsonElement>($"/api/v1/alumnos/{g.Alumnos[0]}/notas");
+        Assert.Equal(2, notas.GetArrayLength());
+        Assert.All(notas.EnumerateArray(), n => Assert.Equal("conducta", n.GetProperty("etiqueta").GetString()));
+        Assert.Contains(notas.EnumerateArray(), n => n.GetProperty("texto").GetString() == "Interrumpió la exposición de su equipo");
+
+        var lista = await g.Cliente.GetFromJsonAsync<JsonElement>($"/api/v1/grupos/{g.GrupoId}/participaciones");
+        var suya = lista.EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == negativa);
+        Assert.True(suya.GetProperty("negativa").GetBoolean());
+        Assert.Equal("Interrumpió la exposición de su equipo", suya.GetProperty("observacion").GetString());
+    }
+
+    [Fact]
+    public async Task RN131_MasNegativasQueParticipaciones_BajanLaOrdinaria_SinPasarLaMinima()
+    {
+        var g = await PrepararAsync(1);
+        await CalificarAsync(g, g.Alumnos[0], 7.5m);
+        await DarAsync(g, g.Alumnos[0], Lunes);
+        for (var i = 0; i < 3; i++)
+        {
+            await g.Cliente.PostAsJsonAsync(
+                $"/api/v1/grupos/{g.GrupoId}/participaciones",
+                new { id = Guid.NewGuid(), alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true, observacion = "Platicó en clase" });
+        }
+
+        var resultado = Resultado(await MatrizAsync(g), g.Alumnos[0]);
+
+        // 7.50 + (1 − 3) × 0.10
+        Assert.Equal(7.30m, resultado.GetProperty("periodo").GetDecimal());
+        Assert.Equal(-0.20m, resultado.GetProperty("puntosExtra").GetDecimal());
+
+        for (var i = 0; i < 30; i++)
+        {
+            await g.Cliente.PostAsJsonAsync(
+                $"/api/v1/grupos/{g.GrupoId}/participaciones",
+                new { id = Guid.NewGuid(), alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true, observacion = "Platicó en clase" });
+        }
+
+        Assert.Equal(5.00m, Resultado(await MatrizAsync(g), g.Alumnos[0]).GetProperty("periodo").GetDecimal()); // la mínima
+    }
+
+    [Fact]
+    public async Task RN131_QuitarUnaNegativa_BorraSuObservacion()
+    {
+        var g = await PrepararAsync(1);
+        var negativa = Guid.NewGuid();
+        await g.Cliente.PostAsJsonAsync(
+            $"/api/v1/grupos/{g.GrupoId}/participaciones",
+            new { id = negativa, alumnoId = g.Alumnos[0], fecha = Lunes, negativa = true, observacion = "Se dio por error" });
+
+        var quitada = await g.Cliente.DeleteAsync($"/api/v1/participaciones/{negativa}");
+
+        Assert.Equal(HttpStatusCode.NoContent, quitada.StatusCode);
+        Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM nota WHERE alumno_id = '{g.Alumnos[0]}'"));
+        Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM participacion WHERE alumno_id = '{g.Alumnos[0]}'"));
     }
 
     [Theory]

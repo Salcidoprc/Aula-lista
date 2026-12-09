@@ -53,7 +53,8 @@ public sealed class CalculoPruebas
             Numero(configuracion, "califMinima")!.Value, configuracion.GetProperty("decimalesFinal").GetInt32(), configuracion.GetProperty("redondeo").GetString()!,
             Numero(configuracion, "valorRetardo") ?? 1m,
             Numero(configuracion, "valorParticipacion") ?? 0.10m),
-            caso.TryGetProperty("participaciones", out var participaciones) ? participaciones.GetInt32() : 0);
+            caso.TryGetProperty("participaciones", out var participaciones) ? participaciones.GetInt32() : 0,
+            caso.TryGetProperty("negativas", out var negativas) ? negativas.GetInt32() : 0);
 
         var esperado = caso.GetProperty("esperado");
         foreach (var rubro in esperado.GetProperty("rubros").EnumerateObject())

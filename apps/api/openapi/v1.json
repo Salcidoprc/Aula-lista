@@ -7007,6 +7007,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "negativa": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "observacion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8769,6 +8781,16 @@
           "fecha": {
             "type": "string",
             "format": "date"
+          },
+          "negativa": {
+            "type": "boolean",
+            "default": false
+          },
+          "observacion": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8790,6 +8812,15 @@
               "string"
             ],
             "format": "int32"
+          },
+          "negativas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },

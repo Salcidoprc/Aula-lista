@@ -37,7 +37,8 @@ export interface AsistenciaEnCola {
 
 /**
  * Una participación extra por enviar (SPEC-03, RF-111). Su id es el de la participación: darla la crea con ese id y
- * quitarla la borra. Quitar una que aún no se envía solo la saca de la cola.
+ * quitarla la borra. Quitar una que aún no se envía solo la saca de la cola. Una negativa lleva su observación
+ * (RN-131); las que se guardaron antes no traen esos campos y son positivas.
  */
 export interface ParticipacionEnCola {
   readonly id: string;
@@ -47,6 +48,8 @@ export interface ParticipacionEnCola {
   readonly fecha: string;
   readonly creado: number;
   readonly operacion: 'dar' | 'quitar';
+  readonly negativa?: boolean;
+  readonly observacion?: string;
 }
 
 /** La matriz del periodo como se vio por última vez, con los cambios locales ya encima. */

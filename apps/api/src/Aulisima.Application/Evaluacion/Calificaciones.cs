@@ -36,8 +36,11 @@ public sealed record ConfiguracionMatrizDto(
     decimal CalifMinima, decimal CalifAprobatoria, int DecimalesFinal, string Redondeo, decimal ValorRetardo,
     decimal ValorParticipacion = Domain.Grupos.ValorParticipacion.PorDefecto);
 
-/// <summary>Cuántas participaciones extra tiene el alumno en la unidad (RN-122).</summary>
-public sealed record ParticipacionesAlumnoDto(Guid AlumnoId, int Cantidad);
+/// <summary>
+/// Cuántas participaciones extra tiene el alumno en la unidad (RN-122) y cuántas de ellas son negativas (RN-131);
+/// <see cref="Cantidad"/> cuenta solo las que suman.
+/// </summary>
+public sealed record ParticipacionesAlumnoDto(Guid AlumnoId, int Cantidad, int Negativas = 0);
 
 /// <summary>El estado del alumno en cada toma de la unidad, en orden de fecha (RN-103).</summary>
 public sealed record AsistenciaAlumnoDto(Guid AlumnoId, IReadOnlyList<string> Estados);
@@ -120,13 +123,13 @@ public sealed class MatrizCalificacionesCasoUso(IRepositorioGrupos grupos, IRepo
             alumnos.Where(a => asistencia.ContainsKey(a.Id)).Select(a => new AsistenciaAlumnoDto(a.Id, asistencia[a.Id])).ToList())
         {
             Participaciones = alumnos.Where(a => participaciones.ContainsKey(a.Id))
-                .Select(a => new ParticipacionesAlumnoDto(a.Id, participaciones[a.Id])).ToList(),
+                .Select(a => new ParticipacionesAlumnoDto(a.Id, participaciones[a.Id].Positivas, participaciones[a.Id].Negativas)).ToList(),
         };
     }
 
     private static List<ResultadoAlumnoDto> Calcular(
         IReadOnlyList<RubroDto> rubros, ILookup<Guid, Actividad> porRubro, IReadOnlyList<Calificacion> celdas,
-        IReadOnlyDictionary<Guid, IReadOnlyList<string>> asistencia, IReadOnlyDictionary<Guid, int> participaciones,
+        IReadOnlyDictionary<Guid, IReadOnlyList<string>> asistencia, IReadOnlyDictionary<Guid, ConteoParticipaciones> participaciones,
         IReadOnlyList<Alumno> alumnos, ConfiguracionCalculo configuracion)
     {
         var porCelda = celdas.ToDictionary(c => (c.ActividadId, c.AlumnoId));
@@ -138,7 +141,8 @@ public sealed class MatrizCalificacionesCasoUso(IRepositorioGrupos grupos, IRepo
                 porRubro[r.Id].Select(a => porCelda.TryGetValue((a.Id, alumno.Id), out var c) ? c.ACalculo() : CeldaCalculo.Vacia).ToList(),
                 asistencia.GetValueOrDefault(alumno.Id)))
                 .ToList();
-            var resultado = Calculo.Periodo(entrada, configuracion, participaciones.GetValueOrDefault(alumno.Id));
+            var conteo = participaciones.GetValueOrDefault(alumno.Id);
+            var resultado = Calculo.Periodo(entrada, configuracion, conteo.Positivas, conteo.Negativas);
             return new ResultadoAlumnoDto(
                 alumno.Id,
                 resultado.Rubros.Select(r => new PromedioRubroDto(r.RubroId, r.Promedio is { } p ? Calculo.Redondear(p, 2, Redondeo.Cercano) : null)).ToList(),

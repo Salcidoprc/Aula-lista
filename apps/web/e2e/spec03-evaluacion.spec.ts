@@ -325,7 +325,7 @@ test.describe('SPEC-03: evaluación y captura', () => {
       'aria-current',
       'page',
     );
-    await expect(page.getByText('Solo tú ves estas notas.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Solo tú las ves.', { exact: false })).toBeVisible();
     await sinFallasDeAccesibilidad(page);
 
     await context.setOffline(true);

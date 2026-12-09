@@ -4,4 +4,5 @@
 export interface ParticipacionesAlumnoDto {
   alumnoId: string;
   cantidad: (number | string);
+  negativas?: (number | string);
 }

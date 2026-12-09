@@ -83,7 +83,9 @@ public sealed class ArmadoBoletas(
         var alumnos = (await grupos.AlumnosAsync(grupo.Id, ct)).Where(a => a.EstaActivo).OrderBy(a => a.NumeroLista).ThenBy(a => a.Apellidos).ToList();
         var observaciones = (await cierre.ObservacionesAsync(periodoId, ct)).ToDictionary(o => o.AlumnoId);
         var resultados = datos.Resultados.ToDictionary(r => r.AlumnoId);
-        var participaciones = datos.Participaciones.ToDictionary(p => p.AlumnoId, p => p.Cantidad);
+        // RN-126 y RN-131: la boleta muestra las participaciones netas (las llamadas de atención ya restadas), sin las
+        // llamadas sueltas. El neto puede ser negativo.
+        var participaciones = datos.Participaciones.ToDictionary(p => p.AlumnoId, p => p.Cantidad - p.Negativas);
         var rubros = datos.Rubros.Select(r => new RubroBoleta(r.Rubro.Nombre, r.Rubro.Peso, null)).ToList();
 
         var armados = alumnos.Select(alumno =>
@@ -94,7 +96,7 @@ public sealed class ArmadoBoletas(
                 .Select(r => new RubroBoleta(r.Rubro.Nombre, r.Rubro.Peso, promedios.GetValueOrDefault(r.Rubro.Id)))
                 .ToList();
             var observacion = observaciones.GetValueOrDefault(alumno.Id);
-            var extra = participaciones.GetValueOrDefault(alumno.Id) is > 0 and var cantidad
+            var extra = participaciones.GetValueOrDefault(alumno.Id) is not 0 and var cantidad
                 ? new ParticipacionesBoleta(cantidad, resultado?.PuntosExtra ?? 0m)
                 : null; // RN-126
             var aprobada = observacion is { EstaAprobada: true, TextoFinal: { } texto } ? texto : null;

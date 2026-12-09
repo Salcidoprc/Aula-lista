@@ -25,6 +25,7 @@ import {
   primerNombre,
   transicionBoleta,
 } from './portal';
+import { conSigno } from '../shared/signo';
 import { PortalService, urlPdf } from './portal.service';
 
 /**
@@ -111,7 +112,7 @@ import { PortalService, urlPdf } from './portal.service';
                       {{ t('participacionesExtra', { cantidad: p.cantidad }) }}
                     </th>
                     <td class="cifras">—</td>
-                    <td class="cifras">+{{ final(p.puntos, 2) }}</td>
+                    <td class="cifras">{{ signo(final(p.puntos, 2)) }}</td>
                   </tr>
                 </tfoot>
               }
@@ -286,6 +287,7 @@ export class BoletaTutor {
   protected readonly estado = signal<'cargando' | 'error' | 'no_encontrada' | 'lista'>('cargando');
 
   protected readonly final = calificacion;
+  protected readonly signo = conSigno;
   protected readonly fecha = fechaLarga;
   protected readonly porcentaje = peso;
   protected readonly transicion = transicionBoleta;

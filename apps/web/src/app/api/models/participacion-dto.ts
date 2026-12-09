@@ -5,4 +5,6 @@ export interface ParticipacionDto {
   alumnoId: string;
   fecha: string;
   id: string;
+  negativa?: boolean;
+  observacion?: (string | null);
 }

@@ -270,6 +270,35 @@
       "esperado": { "rubros": {"examen": "4.00"}, "periodo": "5.50", "final": "5.50", "sinDatos": [], "puntosExtra": "0.50" }
     },
     {
+      "nombre": "RN-131: 5 participaciones y 2 negativas de 0.10 suman 0.30 a la ordinaria 8.00",
+      "configuracion": { "califMinima": "5", "decimalesFinal": 2, "redondeo": "cercano", "valorParticipacion": "0.10" },
+      "rubros": [
+        { "id": "examen", "peso": "100", "forma": "numerica", "califMinima": "5", "celdas": [{"valor": "8"}] }
+      ],
+      "participaciones": 5,
+      "negativas": 2,
+      "esperado": { "rubros": {"examen": "8.00"}, "periodo": "8.30", "final": "8.30", "sinDatos": [], "puntosExtra": "0.30" }
+    },
+    {
+      "nombre": "RN-131: más negativas que participaciones bajan la ordinaria (7.50 con 1 y 3 negativas de 0.25 da 7.00)",
+      "configuracion": { "califMinima": "5", "decimalesFinal": 2, "redondeo": "cercano", "valorParticipacion": "0.25" },
+      "rubros": [
+        { "id": "examen", "peso": "100", "forma": "numerica", "califMinima": "5", "celdas": [{"valor": "7.5"}] }
+      ],
+      "participaciones": 1,
+      "negativas": 3,
+      "esperado": { "rubros": {"examen": "7.50"}, "periodo": "7.00", "final": "7.00", "sinDatos": [], "puntosExtra": "-0.50" }
+    },
+    {
+      "nombre": "RN-131: las negativas nunca bajan de la mínima (5.20 con 4 negativas de 0.10 da 5.00)",
+      "configuracion": { "califMinima": "5", "decimalesFinal": 2, "redondeo": "cercano", "valorParticipacion": "0.10" },
+      "rubros": [
+        { "id": "examen", "peso": "100", "forma": "numerica", "califMinima": "5", "celdas": [{"valor": "5.2"}] }
+      ],
+      "negativas": 4,
+      "esperado": { "rubros": {"examen": "5.20"}, "periodo": "5.00", "final": "5.00", "sinDatos": [], "puntosExtra": "-0.40" }
+    },
+    {
       "nombre": "RN-123: sin calificación ordinaria las participaciones no crean calificación",
       "configuracion": { "califMinima": "5", "decimalesFinal": 2, "redondeo": "cercano", "valorParticipacion": "0.25" },
       "rubros": [

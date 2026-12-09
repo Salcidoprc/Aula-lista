@@ -390,7 +390,8 @@
     "sincronizacion_fallida": "Stripe no respondió. Lo guardado no se perdió; reintenta en un momento.",
     "excel_requiere_pro": "La exportación a Excel es de Pro. Activa Pro en este grupo para descargarla.",
     "avisos_requieren_pro": "Los avisos a tutores son de Pro. Activa Pro en este grupo para enviarlos.",
-    "participacion_invalida": "La participación necesita un alumno del grupo."
+    "participacion_invalida": "La participación necesita un alumno del grupo.",
+    "observacion_requerida": "La llamada de atención necesita una observación."
   },
   "entidades": {
     "aguascalientes": "Aguascalientes",
@@ -678,7 +679,7 @@
       "hecho": "{{grupo}} se borró."
     },
     "participacion": "Cada participación extra suma",
-    "participacionAyuda": "De 0.01 a 1.00 punto. Se suma encima de la calificación de la unidad, sin pasar de 10."
+    "participacionAyuda": "De 0.01 a 1.00 punto. Se suma encima de la calificación de la unidad, sin pasar de 10. Cada llamada de atención resta lo mismo, sin bajar de la mínima."
   },
   "alumno": {
     "volver": "Alumnos",
@@ -1299,8 +1300,8 @@
     "sinDatos": "Sin datos",
     "sinActividades": "Sin actividades todavía.",
     "notas": {
-      "titulo": "Notas",
-      "privado": "Solo tú ves estas notas. Te ayudan a redactar la observación al cerrar la unidad.",
+      "titulo": "Notas y observaciones",
+      "privado": "Solo tú las ves. Aquí se juntan las observaciones de las llamadas de atención y te ayudan a redactar la observación al cerrar la unidad.",
       "texto": "Nueva nota",
       "dictado": "Puedes dictar con el micrófono de tu teclado.",
       "contador": "{{usados}} de {{maximo}}",
@@ -1327,8 +1328,12 @@
         "uno": "1 participación",
         "otros": "{{n}} participaciones"
       },
-      "puntos": "+{{puntos}} a la unidad",
-      "sinPro": "Se suman al promedio de la unidad"
+      "puntos": "{{puntos}} a la unidad",
+      "sinPro": "Cuentan en el promedio de la unidad",
+      "negativas": {
+        "uno": "1 llamada de atención",
+        "otros": "{{n}} llamadas de atención"
+      }
     }
   },
   "cierre": {
@@ -2758,8 +2763,7 @@
   "participaciones": {
     "titulo": "Participaciones",
     "misGrupos": "Mis grupos",
-    "valor": "Cada una vale {{valor}}",
-    "cambiarValor": "Cambiar",
+    "valor": "Cada participación vale {{valor}}.",
     "buscar": "Buscar alumno",
     "buscarAyuda": "Nombre o número de lista. Con Enter se suma una al único que coincide.",
     "sinCoincidencias": "Nadie coincide con «{{texto}}».",
@@ -2767,33 +2771,53 @@
     "lista": "Alumnos",
     "ayudaFila": "Toca a un alumno para sumarle una participación.",
     "dar": "Sumar una participación a {{alumno}}",
-    "quitar": "Quitar una",
-    "quitarA": "Quitar una participación a {{alumno}}",
     "hoyCuenta": {
       "uno": "1 hoy",
       "otros": "{{n}} hoy"
     },
-    "unidadCuenta": "{{n}} en la unidad · +{{puntos}}",
+    "unidadCuenta": "{{n}} en la unidad · {{puntos}}",
     "anuncioDar": "{{alumno}}: {{n}} hoy.",
-    "anuncioQuitar": "Se quitó una a {{alumno}}: {{n}} hoy.",
     "resumen": "Resumen del día",
     "totalHoy": "Participaciones hoy",
     "alumnosHoy": "Alumnos que participaron",
-    "comoCuenta": "Se suman encima de la calificación de la unidad y nunca pasan de 10. No son un rubro.",
+    "comoCuenta": "Se suman encima de la calificación de la unidad y nunca pasan de 10. Cada llamada de atención resta lo que vale una participación; la calificación nunca baja de la mínima del grupo.",
     "sinGuardar": "No se pudo guardar en este dispositivo. Intenta de nuevo.",
     "cargando": "Cargando la lista",
     "reintentar": "Reintentar",
     "archivado": "El grupo está archivado: las participaciones son de solo lectura.",
     "cerrada": "La unidad está cerrada: las participaciones de este día son de solo lectura.",
-    "valorDialogo": {
-      "titulo": "¿Cuánto vale cada participación?",
-      "texto": "De 0.01 a 1.00 punto. Cambiarlo recalcula los puntos de todas las participaciones del grupo; las boletas ya emitidas no cambian.",
-      "etiqueta": "Valor por participación",
-      "otro": "Otro valor",
-      "guardar": "Guardar",
-      "cancelar": "Cancelar",
-      "listo": "Ahora cada participación vale {{valor}}.",
-      "enLinea": "Cambiar el valor necesita conexión."
+    "cambiarEnConfiguracion": "Se cambia en Configuración",
+    "negativaA": "Llamada de atención a {{alumno}}",
+    "anotarA": "Observación de {{alumno}}",
+    "negativaCuenta": {
+      "uno": "1 llamada",
+      "otros": "{{n}} llamadas"
+    },
+    "negativasHoy": "Llamadas de atención",
+    "hoja": {
+      "queAnotar": "¿Qué quieres anotar?",
+      "negativa": "Llamada de atención",
+      "observacion": "Observación",
+      "textoNegativa": "¿Qué pasó?",
+      "textoObservacion": "¿Qué observaste?",
+      "ayudaNegativa": "Resta {{valor}} a su calificación de la unidad, sin bajar de la mínima. Lo que escribas queda en su ficha como nota de conducta; solo tú lo ves.",
+      "ayudaObservacion": "Queda en su ficha y te ayuda al redactar su observación del periodo. Solo tú la ves.",
+      "requeridaNegativa": "Escribe qué pasó: la llamada de atención necesita una observación.",
+      "requeridaObservacion": "Escribe la observación.",
+      "guardarNegativa": "Guardar llamada de atención",
+      "guardarObservacion": "Guardar observación",
+      "negativaLista": "Llamada de atención guardada para {{alumno}}.",
+      "observacionLista": "Observación guardada en la ficha de {{alumno}}.",
+      "hoy": "Hoy",
+      "unaParticipacion": "Participación",
+      "unaNegativa": "Llamada de atención",
+      "porEnviar": "Por enviar",
+      "quitar": "Quitar",
+      "quitarParticipacion": "Quitar esta participación",
+      "quitarNegativa": "Quitar esta llamada de atención y su observación",
+      "anuncioQuitar": "Se quitó la participación.",
+      "anuncioQuitarNegativa": "Se quitó la llamada de atención.",
+      "verFicha": "Ver su ficha completa"
     }
   }
 }

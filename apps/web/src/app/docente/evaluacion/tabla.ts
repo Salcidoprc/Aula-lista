@@ -1,3 +1,4 @@
+import { conSigno } from '../../shared/signo';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -38,6 +39,7 @@ import {
   interpretar,
   leerPegado,
   numero,
+  negativasDe,
   participacionesDe,
   resultadoAlumno,
   textoCelda,
@@ -238,7 +240,7 @@ interface Problema {
                         [title]="n ? t('extraDetalle', { cantidad: n }) : ''"
                       >
                         @if (n) {
-                          +{{ dos(res?.puntosExtra ?? null) }}
+                          {{ signo(dos(res?.puntosExtra ?? null)) }}
                           <span class="solo-lector">{{ t('extraDetalle', { cantidad: n }) }}</span>
                         } @else {
                           —
@@ -679,14 +681,21 @@ export class Tabla implements OnInit {
     return !!res?.periodo && res.sinDatos.length > 0;
   }
 
-  /** RN-123: la columna de puntos extra sale solo si alguien de la unidad tiene participaciones. */
+  /**
+   * RN-123 y RN-131: la columna de puntos extra sale solo si alguien de la unidad tiene participaciones o llamadas de
+   * atención.
+   */
   protected readonly hayExtra = computed(() =>
-    (this.matriz()?.participaciones ?? []).some((p) => Number(p.cantidad) > 0),
+    (this.matriz()?.participaciones ?? []).some(
+      (p) => Number(p.cantidad) > 0 || Number(p.negativas ?? 0) > 0,
+    ),
   );
+  protected readonly signo = conSigno;
 
+  /** Participaciones netas: las llamadas de atención ya restadas (RN-131). */
   protected participaciones(alumnoId: string): number {
     const m = this.matriz();
-    return m ? participacionesDe(m, alumnoId) : 0;
+    return m ? participacionesDe(m, alumnoId) - negativasDe(m, alumnoId) : 0;
   }
 
   protected readonly hayParciales = computed(() =>

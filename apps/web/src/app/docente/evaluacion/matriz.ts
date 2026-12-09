@@ -67,6 +67,11 @@ export function participacionesDe(matriz: MatrizCalificacionesDto, alumnoId: str
   return Number(matriz.participaciones?.find((p) => p.alumnoId === alumnoId)?.cantidad ?? 0);
 }
 
+/** Cuántas participaciones negativas tiene el alumno en la unidad (RN-131). */
+export function negativasDe(matriz: MatrizCalificacionesDto, alumnoId: string): number {
+  return Number(matriz.participaciones?.find((p) => p.alumnoId === alumnoId)?.negativas ?? 0);
+}
+
 /**
  * RN-033 a RN-035 y RN-124 para un alumno, con lo que hay en la matriz (incluidos cambios sin enviar, su asistencia y
  * sus participaciones extra).
@@ -96,6 +101,7 @@ export function resultadoAlumno(
       valorParticipacion: matriz.configuracion.valorParticipacion ?? '0.10',
     },
     participacionesDe(matriz, alumnoId),
+    negativasDe(matriz, alumnoId),
   );
 }
 

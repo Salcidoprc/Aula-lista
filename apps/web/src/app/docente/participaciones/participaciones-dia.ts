@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   OnInit,
   computed,
   effect,
@@ -25,20 +24,19 @@ import { AvisosService } from '../../shared/avisos/avisos.service';
 import { crearEnfoque } from '../../shared/foco';
 import { claveGrado } from '../../shared/grados';
 import { Icono } from '../../shared/iconos';
-import { Ocupado } from '../../shared/ocupado';
 import { controlarPortada } from '../../shared/portada/portada.service';
 import { diaLargo, moverDia } from '../asistencia/asistencia';
 import { hoy } from '../evaluacion/matriz';
-import { leerValorParticipacion } from '../grupos/configuracion-grupo';
 import { portadaDeGrupo } from '../grupos/grupos.service';
 import { PestanasGrupo } from '../grupos/pestanas-grupo';
+import { Hoja } from '../../shared/hoja';
 import {
-  VALORES_RAPIDOS,
+  ParticipacionVisible,
   buscar,
   conPendientes,
   contar,
-  puntos,
-  ultimaDelDia,
+  delAlumnoEnElDia,
+  puntosNetos,
 } from './participaciones';
 import { ParticipacionesService } from './participaciones.service';
 
@@ -46,16 +44,25 @@ interface FilaParticipacion {
   readonly alumno: AlumnoMatrizDto;
   readonly hoy: number;
   readonly unidad: number;
+  readonly negativasHoy: number;
+  readonly negativasUnidad: number;
 }
 
+type ModoHoja = 'negativa' | 'observacion';
+
+/** Lo mismo que una nota de la ficha (SPEC-03, notas por alumno). */
+const LONGITUD_OBSERVACION = 1000;
+
 /**
- * SPEC-03, participaciones extra (RF-110, RF-111): busca al alumno y un toque le suma una. Se guarda en el dispositivo
- * y la cola la envía; no hay botón "Guardar". Sumar es una acción repetida: no se anima, solo cambian el número y el
- * fondo de la fila (reglas/07).
+ * SPEC-03, participaciones extra (RF-110, RF-111, RF-113): se capturan como el pase de lista. Un toque en la fila le
+ * suma una al alumno; "−" abre su hoja para una participación negativa con su observación (RN-131) y la nota abre la
+ * misma hoja para una observación suelta. La hoja muestra lo del día y deja quitarlo. Todo se guarda en el
+ * dispositivo y la cola lo envía; no hay botón "Guardar". Sumar es una acción repetida: no se anima, solo cambian el
+ * número y el fondo de la fila (reglas/07). El valor de cada una se cambia solo en la configuración del grupo.
  */
 @Component({
   selector: 'app-participaciones-dia',
-  imports: [TranslocoDirective, RouterLink, NgTemplateOutlet, PestanasGrupo, Icono, Ocupado],
+  imports: [TranslocoDirective, RouterLink, NgTemplateOutlet, PestanasGrupo, Icono, Hoja],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -187,7 +194,7 @@ interface FilaParticipacion {
 
             <ol class="lista" [class.doble]="filas().length > 9" [attr.aria-label]="t('lista')">
               @for (f of filas(); track f.alumno.id) {
-                <li [class.con-hoy]="f.hoy > 0">
+                <li [class.con-hoy]="f.hoy > 0" [class.con-negativa]="f.negativasHoy > 0">
                   <button
                     class="fila"
                     type="button"
@@ -208,24 +215,43 @@ interface FilaParticipacion {
                           f.hoy === 1 ? t('hoyCuenta.uno') : t('hoyCuenta.otros', { n: f.hoy })
                         }}</span>
                       }
-                      @if (f.unidad > 0) {
+                      @if (f.negativasHoy > 0) {
+                        <span class="negativas-hoy cifras">{{
+                          f.negativasHoy === 1
+                            ? t('negativaCuenta.uno')
+                            : t('negativaCuenta.otros', { n: f.negativasHoy })
+                        }}</span>
+                      }
+                      @if (f.unidad > 0 || f.negativasUnidad > 0) {
                         <span class="unidad cifras">{{
-                          t('unidadCuenta', { n: f.unidad, puntos: puntosDe(f.unidad) })
+                          t('unidadCuenta', {
+                            n: f.unidad,
+                            puntos: puntosDe(f.unidad, f.negativasUnidad),
+                          })
                         }}</span>
                       }
                     </span>
                     <span class="sumar" aria-hidden="true"><app-icono nombre="mas" /></span>
                   </button>
-                  @if (f.hoy > 0 && !soloLectura()) {
-                    <button
-                      class="quitar"
-                      type="button"
-                      [attr.aria-label]="t('quitarA', { alumno: nombre(f.alumno) })"
-                      (click)="quitar(f)"
-                    >
-                      <app-icono nombre="menos" />
-                      <span class="texto-quitar" aria-hidden="true">{{ t('quitar') }}</span>
-                    </button>
+                  @if (!soloLectura()) {
+                    <div class="acciones-fila">
+                      <button
+                        class="accion accion--negativa"
+                        type="button"
+                        [attr.aria-label]="t('negativaA', { alumno: nombre(f.alumno) })"
+                        (click)="abrirHoja(f.alumno, 'negativa')"
+                      >
+                        <app-icono nombre="menos" />
+                      </button>
+                      <button
+                        class="accion"
+                        type="button"
+                        [attr.aria-label]="t('anotarA', { alumno: nombre(f.alumno) })"
+                        (click)="abrirHoja(f.alumno, 'observacion')"
+                      >
+                        <app-icono nombre="nota" />
+                      </button>
+                    </div>
                   }
                 </li>
               }
@@ -248,11 +274,9 @@ interface FilaParticipacion {
       <ng-template #valorActual>
         <p class="valor-texto">
           <span class="cifras">{{ t('valor', { valor: valorTexto() }) }}</span>
-          @if (!grupo()?.archivadoEn) {
-            <button class="enlace" type="button" (click)="abrirValor()">
-              {{ t('cambiarValor') }}
-            </button>
-          }
+          <a class="enlace" [routerLink]="['/grupos', id(), 'ajustes']">{{
+            t('cambiarEnConfiguracion')
+          }}</a>
         </p>
       </ng-template>
 
@@ -266,65 +290,128 @@ interface FilaParticipacion {
             <dt>{{ t('alumnosHoy') }}</dt>
             <dd>{{ alumnosHoy() }}</dd>
           </div>
+          <div>
+            <dt>{{ t('negativasHoy') }}</dt>
+            <dd [class.hay-negativas]="negativasHoy() > 0">{{ negativasHoy() }}</dd>
+          </div>
         </dl>
         <p class="dato-suave como-cuenta">{{ t('comoCuenta') }}</p>
       </ng-template>
 
-      <dialog #dialogoValor class="dialogo" closedby="any" aria-labelledby="dialogo-valor-titulo">
-        <form class="contenido" (submit)="$event.preventDefault(); guardarValor()" novalidate>
-          <h2 id="dialogo-valor-titulo">{{ t('valorDialogo.titulo') }}</h2>
-          <p>{{ t('valorDialogo.texto') }}</p>
-          <fieldset class="rapidos">
-            <legend class="solo-lector">{{ t('valorDialogo.etiqueta') }}</legend>
-            @for (v of valoresRapidos; track v) {
-              <button
-                class="chip cifras"
-                type="button"
-                [attr.aria-pressed]="nuevoValor() === v"
-                (click)="nuevoValor.set(v)"
-              >
-                {{ v }}
+      <app-hoja etiqueta="hoja-alumno-titulo" (cerrada)="alCerrarHoja()">
+        @if (alumnoHoja(); as a) {
+          <div class="hoja-alumno">
+            <h2 id="hoja-alumno-titulo">
+              <span class="cifras numero-hoja">{{ a.numeroLista }}</span>
+              {{ a.apellidos }} {{ a.nombres }}
+            </h2>
+
+            <form class="anotar" (submit)="$event.preventDefault(); guardarHoja()" novalidate>
+              <fieldset class="modo">
+                <legend class="solo-lector">{{ t('hoja.queAnotar') }}</legend>
+                <label class="opcion opcion--negativa">
+                  <input
+                    type="radio"
+                    name="modo-hoja"
+                    value="negativa"
+                    [checked]="modo() === 'negativa'"
+                    (change)="cambiarModo('negativa')"
+                  />
+                  <app-icono nombre="menos" />
+                  {{ t('hoja.negativa') }}
+                </label>
+                <label class="opcion">
+                  <input
+                    type="radio"
+                    name="modo-hoja"
+                    value="observacion"
+                    [checked]="modo() === 'observacion'"
+                    (change)="cambiarModo('observacion')"
+                  />
+                  <app-icono nombre="nota" />
+                  {{ t('hoja.observacion') }}
+                </label>
+              </fieldset>
+
+              <div class="campo">
+                <label for="texto-hoja">{{
+                  modo() === 'negativa' ? t('hoja.textoNegativa') : t('hoja.textoObservacion')
+                }}</label>
+                <textarea
+                  id="texto-hoja"
+                  rows="3"
+                  [attr.maxlength]="longitud"
+                  [value]="textoHoja()"
+                  (input)="textoHoja.set(valor($event))"
+                  [attr.aria-invalid]="intentoHoja() && !textoHoja().trim()"
+                  [attr.aria-describedby]="
+                    intentoHoja() && !textoHoja().trim() ? 'hoja-error hoja-ayuda' : 'hoja-ayuda'
+                  "
+                ></textarea>
+                <p id="hoja-ayuda" class="ayuda dato-suave">
+                  {{
+                    modo() === 'negativa'
+                      ? t('hoja.ayudaNegativa', { valor: valorTexto() })
+                      : t('hoja.ayudaObservacion')
+                  }}
+                </p>
+                @if (intentoHoja() && !textoHoja().trim()) {
+                  <p id="hoja-error" class="error" role="alert">
+                    {{
+                      modo() === 'negativa'
+                        ? t('hoja.requeridaNegativa')
+                        : t('hoja.requeridaObservacion')
+                    }}
+                  </p>
+                }
+              </div>
+
+              <button class="boton" [class.boton--peligro]="modo() === 'negativa'" type="submit">
+                {{
+                  modo() === 'negativa' ? t('hoja.guardarNegativa') : t('hoja.guardarObservacion')
+                }}
               </button>
+            </form>
+
+            @if (registrosHoja().length) {
+              <section class="hoy-alumno" aria-labelledby="hoy-alumno-titulo">
+                <h3 id="hoy-alumno-titulo">{{ t('hoja.hoy') }}</h3>
+                <ol>
+                  @for (r of registrosHoja(); track r.id) {
+                    <li [class.negativa]="r.negativa">
+                      <div class="registro">
+                        <span class="tipo">{{
+                          r.negativa ? t('hoja.unaNegativa') : t('hoja.unaParticipacion')
+                        }}</span>
+                        @if (r.observacion) {
+                          <span class="observacion">{{ r.observacion }}</span>
+                        }
+                        @if (r.pendiente) {
+                          <span class="dato-suave pendiente-envio">{{ t('hoja.porEnviar') }}</span>
+                        }
+                      </div>
+                      <button
+                        class="enlace quitar"
+                        type="button"
+                        [attr.aria-label]="
+                          r.negativa ? t('hoja.quitarNegativa') : t('hoja.quitarParticipacion')
+                        "
+                        (click)="quitar(r)"
+                      >
+                        {{ t('hoja.quitar') }}
+                      </button>
+                    </li>
+                  }
+                </ol>
+              </section>
             }
-          </fieldset>
-          <div class="campo">
-            <label for="valor-otro">{{ t('valorDialogo.otro') }}</label>
-            <input
-              id="valor-otro"
-              class="cifras"
-              inputmode="decimal"
-              autocomplete="off"
-              [value]="nuevoValor()"
-              (input)="nuevoValor.set(valor($event))"
-              [attr.aria-invalid]="intentoValor() && !valorValido()"
-              [attr.aria-describedby]="intentoValor() && !valorValido() ? 'valor-error' : null"
-            />
-            @if (intentoValor() && !valorValido()) {
-              <p id="valor-error" class="error">
-                {{ texto('configuracion.errores.participacion') }}
-              </p>
-            }
+
+            <a class="enlace ver-ficha" [routerLink]="['/alumnos', a.id]">{{
+              t('hoja.verFicha')
+            }}</a>
           </div>
-          @if (errorValor(); as codigo) {
-            <p class="aviso aviso--error" role="alert">{{ texto('errores.' + codigo) }}</p>
-          } @else if (!enLinea()) {
-            <p class="aviso aviso--pendiente">{{ t('valorDialogo.enLinea') }}</p>
-          }
-          <div class="acciones">
-            <button class="boton boton--secundario" type="button" (click)="dialogoValor.close()">
-              {{ t('valorDialogo.cancelar') }}
-            </button>
-            <button
-              class="boton"
-              type="submit"
-              [disabled]="!enLinea()"
-              [appOcupado]="guardandoValor()"
-            >
-              {{ t('valorDialogo.guardar') }}
-            </button>
-          </div>
-        </form>
-      </dialog>
+        }
+      </app-hoja>
     </div>
   `,
   styles: `
@@ -531,7 +618,7 @@ interface FilaParticipacion {
     }
 
     .fila:focus-visible,
-    .quitar:focus-visible {
+    .accion:focus-visible {
       position: relative;
       box-shadow: var(--foco);
       outline: none;
@@ -592,21 +679,47 @@ interface FilaParticipacion {
       color: var(--color-sobre-grado);
     }
 
-    .quitar {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--espacio-1);
-      min-inline-size: var(--tactil-minimo);
-      padding: 0 var(--espacio-3);
-      border: 0;
+    .acciones-fila {
+      display: flex;
+      align-items: stretch;
       border-inline-start: 1px solid var(--color-divisoria);
+    }
+
+    /* Más grandes que el mínimo táctil: en clase se tocan con prisa y con una mano. */
+    .accion {
+      display: grid;
+      place-items: center;
+      min-inline-size: 3rem;
+      padding: 0;
+      border: 0;
       background: transparent;
-      color: var(--color-peligro-tinta);
+      color: var(--color-texto-suave);
       font: inherit;
-      font-size: var(--texto-sm);
-      font-weight: var(--peso-medio);
       cursor: pointer;
       touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .accion--negativa {
+      color: var(--color-peligro-tinta);
+    }
+
+    .accion:active {
+      background: var(--color-superficie-hundida);
+    }
+
+    .accion--negativa:active {
+      background: var(--color-peligro-tinte);
+    }
+
+    .negativas-hoy {
+      padding: var(--espacio-1) var(--espacio-3);
+      border-radius: var(--radio-pleno);
+      background: var(--color-peligro-tinte);
+      color: var(--color-peligro-tinta);
+      font-size: var(--texto-sm);
+      font-weight: var(--peso-fuerte);
+      text-align: center;
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -614,12 +727,18 @@ interface FilaParticipacion {
         background: var(--color-superficie-hundida);
       }
 
-      .quitar:hover {
+      .accion:hover {
+        background: var(--color-superficie-hundida);
+        color: var(--color-texto);
+      }
+
+      .accion--negativa:hover {
         background: var(--color-peligro-tinte);
+        color: var(--color-peligro-tinta);
       }
     }
 
-    /* Angosto o con texto grande: el conteo baja de renglón y "Quitar una" queda solo con su ícono. */
+    /* Angosto o con texto grande: el conteo baja de renglón. */
     @container fila (max-width: 30rem) {
       .fila {
         grid-template-columns: 2ch minmax(0, 1fr) auto;
@@ -636,19 +755,11 @@ interface FilaParticipacion {
         grid-column: 3;
         grid-row: 1 / span 2;
       }
-
-      .texto-quitar {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-      }
     }
 
     .conteo {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--espacio-3);
       margin: 0;
     }
@@ -669,6 +780,10 @@ interface FilaParticipacion {
       font-weight: var(--peso-fuerte);
     }
 
+    .conteo dd.hay-negativas {
+      color: var(--color-peligro-tinta);
+    }
+
     .como-cuenta {
       font-size: var(--texto-sm);
     }
@@ -687,13 +802,134 @@ interface FilaParticipacion {
       cursor: pointer;
     }
 
-    .rapidos {
+    .hoja-alumno {
+      display: grid;
+      gap: var(--espacio-5);
+    }
+
+    .hoja-alumno h2 {
       display: flex;
-      flex-wrap: wrap;
+      gap: var(--espacio-2);
+      padding-inline-end: var(--tactil-minimo);
+      font-size: var(--texto-lg);
+    }
+
+    .numero-hoja {
+      color: var(--color-texto-suave);
+      font-weight: var(--peso-medio);
+    }
+
+    .anotar {
+      display: grid;
+      gap: var(--espacio-4);
+    }
+
+    .modo {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--espacio-2);
       margin: 0;
       padding: 0;
       border: 0;
+    }
+
+    .opcion {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--espacio-2);
+      min-block-size: 3rem;
+      padding: var(--espacio-2) var(--espacio-3);
+      border: 1px solid var(--color-divisoria);
+      border-radius: var(--radio-md);
+      font-weight: var(--peso-medio);
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .opcion input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .opcion:has(input:checked) {
+      border-color: var(--color-accion);
+      background: var(--color-accion-tinte);
+      color: var(--color-accion-tinta);
+    }
+
+    .opcion--negativa:has(input:checked) {
+      border-color: var(--color-peligro);
+      background: var(--color-peligro-tinte);
+      color: var(--color-peligro-tinta);
+    }
+
+    .opcion:has(input:focus-visible) {
+      box-shadow: var(--foco);
+    }
+
+    .anotar textarea {
+      /* 16 px o más: iOS no acerca la página al enfocar. */
+      font-size: max(1rem, var(--texto-md, 1rem));
+    }
+
+    .anotar .boton {
+      justify-self: stretch;
+    }
+
+    .hoy-alumno {
+      display: grid;
+      gap: var(--espacio-2);
+    }
+
+    .hoy-alumno h3 {
+      font-size: var(--texto-md);
+    }
+
+    .hoy-alumno ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border-top: 1px solid var(--color-divisoria);
+    }
+
+    .hoy-alumno li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: var(--espacio-3);
+      padding-block: var(--espacio-2);
+      border-bottom: 1px solid var(--color-divisoria);
+    }
+
+    .registro {
+      display: grid;
+      gap: 0.125rem;
+    }
+
+    .tipo {
+      font-weight: var(--peso-medio);
+    }
+
+    .hoy-alumno li.negativa .tipo {
+      color: var(--color-peligro-tinta);
+    }
+
+    .observacion {
+      overflow-wrap: anywhere;
+    }
+
+    .pendiente-envio {
+      font-size: var(--texto-xs);
+    }
+
+    .quitar {
+      color: var(--color-peligro-tinta);
+    }
+
+    .ver-ficha {
+      justify-self: start;
     }
 
     .vacio {
@@ -721,17 +957,17 @@ export class ParticipacionesDia implements OnInit {
   private readonly pintarPortada = controlarPortada();
   private readonly enfocar = crearEnfoque();
   private leyendo: string | null = null;
-  protected readonly enLinea = this.servicio.enLinea;
+  /** La fila que abrió la hoja: el foco vuelve a ella al cerrarla. */
+  private origenHoja: string | null = null;
   protected readonly moverDia = moverDia;
   protected readonly hoyDia = hoy();
-  protected readonly valoresRapidos = VALORES_RAPIDOS;
+  protected readonly longitud = LONGITUD_OBSERVACION;
 
   readonly id = input.required<string>();
   /** El día (?fecha=2026-10-17); sin él, hoy. */
   readonly fecha = input<string>();
 
-  protected readonly dialogoValor =
-    viewChild.required<ElementRef<HTMLDialogElement>>('dialogoValor');
+  private readonly hoja = viewChild.required(Hoja);
   protected readonly grupo = signal<GrupoDto | null>(null);
   protected readonly periodos = signal<readonly PeriodoDto[]>([]);
   protected readonly alumnos = signal<readonly AlumnoMatrizDto[] | null>(null);
@@ -740,10 +976,10 @@ export class ParticipacionesDia implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly anuncio = signal('');
   protected readonly busqueda = signal('');
-  protected readonly nuevoValor = signal('');
-  protected readonly intentoValor = signal(false);
-  protected readonly guardandoValor = signal(false);
-  protected readonly errorValor = signal<string | null>(null);
+  protected readonly alumnoHoja = signal<AlumnoMatrizDto | null>(null);
+  protected readonly modo = signal<ModoHoja>('negativa');
+  protected readonly textoHoja = signal('');
+  protected readonly intentoHoja = signal(false);
 
   protected readonly dia = computed(() => {
     const f = this.fecha();
@@ -784,22 +1020,33 @@ export class ParticipacionesDia implements OnInit {
   });
   private readonly delDia = computed(() => contar(this.visibles(), this.dia()));
   private readonly deUnidad = computed(() => contar(this.visibles()));
+  private readonly negativasDelDia = computed(() => contar(this.visibles(), this.dia(), true));
+  private readonly negativasDeUnidad = computed(() => contar(this.visibles(), undefined, true));
   protected readonly filas = computed<FilaParticipacion[]>(() => {
     const hoyCuenta = this.delDia();
     const unidadCuenta = this.deUnidad();
+    const negativasHoy = this.negativasDelDia();
+    const negativasUnidad = this.negativasDeUnidad();
     return buscar(this.activos(), this.busqueda()).map((alumno) => ({
       alumno,
       hoy: hoyCuenta.get(alumno.id) ?? 0,
       unidad: unidadCuenta.get(alumno.id) ?? 0,
+      negativasHoy: negativasHoy.get(alumno.id) ?? 0,
+      negativasUnidad: negativasUnidad.get(alumno.id) ?? 0,
     }));
   });
   protected readonly totalHoy = computed(() =>
     [...this.delDia().values()].reduce((a, b) => a + b, 0),
   );
   protected readonly alumnosHoy = computed(() => this.delDia().size);
-  protected readonly valorValido = computed(
-    () => leerValorParticipacion(this.nuevoValor()) !== null,
+  protected readonly negativasHoy = computed(() =>
+    [...this.negativasDelDia().values()].reduce((a, b) => a + b, 0),
   );
+  /** Lo del día del alumno de la hoja, para quitar lo que se dio por error. */
+  protected readonly registrosHoja = computed(() => {
+    const a = this.alumnoHoja();
+    return a ? delAlumnoEnElDia(this.visibles(), a.id, this.dia()) : [];
+  });
   protected readonly etiquetaDia = computed(() => {
     const texto = diaLargo(this.dia());
     return this.dia() === this.hoyDia
@@ -825,7 +1072,13 @@ export class ParticipacionesDia implements OnInit {
           pendiente.operacion === 'dar'
             ? [
                 ...s.lista.filter((p) => p.id !== pendiente.id),
-                { id: pendiente.id, alumnoId: pendiente.alumnoId, fecha: pendiente.fecha },
+                {
+                  id: pendiente.id,
+                  alumnoId: pendiente.alumnoId,
+                  fecha: pendiente.fecha,
+                  negativa: !!pendiente.negativa,
+                  observacion: pendiente.observacion ?? null,
+                },
               ]
             : s.lista.filter((p) => p.id !== pendiente.id);
         this.servidor.set({ unidad: s.unidad, lista });
@@ -880,15 +1133,16 @@ export class ParticipacionesDia implements OnInit {
   }
 
   protected valor(evento: Event): string {
-    return (evento.target as HTMLInputElement).value;
+    return (evento.target as HTMLInputElement | HTMLTextAreaElement).value;
   }
 
   protected nombre(a: AlumnoMatrizDto): string {
     return `${a.numeroLista}, ${a.apellidos} ${a.nombres}`;
   }
 
-  protected puntosDe(cantidad: number): string {
-    return puntos(cantidad, this.grupo()?.valorParticipacion ?? '0.10');
+  /** RN-131: los puntos de la unidad ya con las negativas restadas. */
+  protected puntosDe(positivas: number, negativas: number): string {
+    return puntosNetos(positivas, negativas, this.grupo()?.valorParticipacion ?? '0.10');
   }
 
   protected irA(fecha: string): void {
@@ -921,109 +1175,156 @@ export class ParticipacionesDia implements OnInit {
 
   /** RF-110: primero en pantalla y en el dispositivo; la cola la manda cuando hay red. */
   protected async dar(fila: FilaParticipacion): Promise<void> {
+    if (await this.encolar(fila.alumno)) {
+      this.anuncio.set(
+        this.i18n.translate('participaciones.anuncioDar', {
+          alumno: `${fila.alumno.apellidos} ${fila.alumno.nombres}`,
+          n: fila.hoy + 1,
+        }),
+      );
+    }
+  }
+
+  /** Crea la participación en pantalla y en la cola; si no se pudo guardar en el dispositivo, la deshace. */
+  private async encolar(alumno: AlumnoMatrizDto, observacion?: string): Promise<boolean> {
     if (this.soloLectura() || !this.unidad()) {
-      return;
+      return false;
     }
     const provisional: ParticipacionEnCola = {
       id: crypto.randomUUID(),
       grupoId: this.id(),
-      alumnoId: fila.alumno.id,
+      alumnoId: alumno.id,
       fecha: this.dia(),
       creado: Date.now(),
       operacion: 'dar',
+      ...(observacion !== undefined ? { negativa: true, observacion } : {}),
     };
     this.pendientes.update((l) => [...l, provisional]);
-    this.anuncio.set(
-      this.i18n.translate('participaciones.anuncioDar', {
-        alumno: `${fila.alumno.apellidos} ${fila.alumno.nombres}`,
-        n: fila.hoy + 1,
-      }),
-    );
     try {
       await this.servicio.dar(
         provisional.grupoId,
         provisional.alumnoId,
         provisional.fecha,
         provisional.id,
+        observacion,
       );
+      return true;
     } catch {
       this.pendientes.update((l) => l.filter((p) => p.id !== provisional.id));
       this.avisos.mostrar(this.texto('participaciones.sinGuardar'), 'error');
+      return false;
     }
   }
 
-  /** Quita la más reciente del día; si aún no se enviaba, solo sale de la cola. */
-  protected async quitar(fila: FilaParticipacion): Promise<void> {
-    const ultima = ultimaDelDia(this.visibles(), fila.alumno.id, this.dia());
-    if (!ultima || this.soloLectura()) {
+  protected abrirHoja(alumno: AlumnoMatrizDto, modo: ModoHoja): void {
+    this.origenHoja = alumno.id;
+    this.alumnoHoja.set(alumno);
+    this.modo.set(modo);
+    this.textoHoja.set('');
+    this.intentoHoja.set(false);
+    this.hoja().abrir();
+    this.enfocar('#texto-hoja');
+  }
+
+  protected cambiarModo(modo: ModoHoja): void {
+    this.modo.set(modo);
+    this.intentoHoja.set(false);
+  }
+
+  protected alCerrarHoja(): void {
+    const origen = this.origenHoja;
+    this.alumnoHoja.set(null);
+    this.origenHoja = null;
+    if (origen) {
+      this.enfocar(`button.fila[data-alumno="${origen}"]`);
+    }
+  }
+
+  /**
+   * RN-131: la negativa exige su observación y se guarda como participación (con su nota de conducta). La
+   * observación suelta es una nota del alumno en la unidad del día. Las dos funcionan sin conexión.
+   */
+  protected async guardarHoja(): Promise<void> {
+    this.intentoHoja.set(true);
+    const alumno = this.alumnoHoja();
+    const unidad = this.unidad();
+    const texto = this.textoHoja().trim();
+    if (!alumno || !unidad || this.soloLectura()) {
+      return;
+    }
+    if (!texto) {
+      this.enfocar('#texto-hoja');
+      return;
+    }
+    const nombre = `${alumno.apellidos} ${alumno.nombres}`;
+    if (this.modo() === 'negativa') {
+      if (!(await this.encolar(alumno, texto))) {
+        return;
+      }
+      this.avisos.mostrar(
+        this.i18n.translate('participaciones.hoja.negativaLista', { alumno: nombre }),
+      );
+    } else {
+      try {
+        await this.servicio.anotar(alumno.id, {
+          id: crypto.randomUUID(),
+          periodoId: unidad.id,
+          texto,
+          etiqueta: null,
+          fecha: this.dia(),
+        });
+      } catch {
+        this.avisos.mostrar(this.texto('participaciones.sinGuardar'), 'error');
+        return;
+      }
+      this.avisos.mostrar(
+        this.i18n.translate('participaciones.hoja.observacionLista', { alumno: nombre }),
+      );
+    }
+    this.hoja().cerrar();
+  }
+
+  /** Quita una del día; si aún no se enviaba, solo sale de la cola. Una negativa se lleva su observación. */
+  protected async quitar(registro: ParticipacionVisible): Promise<void> {
+    if (this.soloLectura()) {
       return;
     }
     const antes = this.pendientes();
     this.pendientes.update((l) =>
-      ultima.pendiente
-        ? l.filter((p) => p.id !== ultima.id)
+      registro.pendiente
+        ? l.filter((p) => p.id !== registro.id)
         : [
             ...l,
             {
-              id: ultima.id,
+              id: registro.id,
               grupoId: this.id(),
-              alumnoId: ultima.alumnoId,
-              fecha: ultima.fecha,
+              alumnoId: registro.alumnoId,
+              fecha: registro.fecha,
               creado: Date.now(),
               operacion: 'quitar' as const,
             },
           ],
     );
     this.anuncio.set(
-      this.i18n.translate('participaciones.anuncioQuitar', {
-        alumno: `${fila.alumno.apellidos} ${fila.alumno.nombres}`,
-        n: fila.hoy - 1,
-      }),
+      this.texto(
+        registro.negativa
+          ? 'participaciones.hoja.anuncioQuitarNegativa'
+          : 'participaciones.hoja.anuncioQuitar',
+      ),
     );
-    if (fila.hoy === 1) {
-      // El botón desaparece: el foco vuelve a la fila del alumno.
-      this.enfocar(`button.fila[data-alumno="${fila.alumno.id}"]`);
+    if (this.registrosHoja().length === 0) {
+      this.enfocar('#texto-hoja');
     }
     try {
       await this.servicio.quitar({
-        id: ultima.id,
+        id: registro.id,
         grupoId: this.id(),
-        alumnoId: ultima.alumnoId,
-        fecha: ultima.fecha,
+        alumnoId: registro.alumnoId,
+        fecha: registro.fecha,
       });
     } catch {
       this.pendientes.set(antes);
       this.avisos.mostrar(this.texto('participaciones.sinGuardar'), 'error');
-    }
-  }
-
-  protected abrirValor(): void {
-    this.nuevoValor.set(this.valorTexto());
-    this.intentoValor.set(false);
-    this.errorValor.set(null);
-    this.dialogoValor().nativeElement.showModal();
-  }
-
-  protected async guardarValor(): Promise<void> {
-    this.intentoValor.set(true);
-    const valor = leerValorParticipacion(this.nuevoValor());
-    const grupo = this.grupo();
-    if (!valor || !grupo) {
-      this.enfocar('#valor-otro');
-      return;
-    }
-    this.guardandoValor.set(true);
-    this.errorValor.set(null);
-    try {
-      this.grupo.set(await this.servicio.cambiarValor(grupo, valor));
-      this.dialogoValor().nativeElement.close();
-      this.avisos.mostrar(
-        this.i18n.translate('participaciones.valorDialogo.listo', { valor: this.valorTexto() }),
-      );
-    } catch (e) {
-      this.errorValor.set(codigoDeError(e));
-    } finally {
-      this.guardandoValor.set(false);
     }
   }
 }

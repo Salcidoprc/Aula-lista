@@ -152,22 +152,28 @@ export function promedioAsistencia(
   return cuenta === 0 ? null : dividir(multiplicar(suma, DIEZ), fraccion(cuenta));
 }
 
-/** RN-123: participaciones de la unidad por el valor del grupo. */
-export function puntosExtra(participaciones: number, valor: Numero = '0.10'): Fraccion {
-  return multiplicar(fraccion(participaciones), fraccion(valor));
+/** RN-123 y RN-131: (participaciones − negativas) de la unidad por el valor del grupo; puede ser negativo. */
+export function puntosExtra(
+  participaciones: number,
+  valor: Numero = '0.10',
+  negativas = 0,
+): Fraccion {
+  return multiplicar(fraccion(participaciones - negativas), fraccion(valor));
 }
 
 /**
  * RN-033 a RN-035: rubros con datos por su peso; los sin datos reparten el suyo; nunca bajo la mínima. RN-124: encima
  * de esa calificación ordinaria (ya sin bajar de la mínima) se suman los puntos de las participaciones, sin pasar de
- * 10; sin calificación ordinaria no hay calificación.
+ * 10; sin calificación ordinaria no hay calificación. RN-131: las negativas restan lo que vale una participación,
+ * aunque bajen la ordinaria, pero nunca por debajo de la mínima.
  */
 export function calcularPeriodo(
   rubros: readonly RubroCalculo[],
   configuracion: ConfiguracionCalculo,
   participaciones = 0,
+  negativas = 0,
 ): ResultadoPeriodo {
-  const extra = puntosExtra(participaciones, configuracion.valorParticipacion);
+  const extra = puntosExtra(participaciones, configuracion.valorParticipacion, negativas);
   const promedios = new Map<string, Fraccion | null>();
   const sinDatos: string[] = [];
   let suma = CERO;
@@ -202,8 +208,8 @@ export function calcularPeriodo(
   }
   const minima = fraccion(configuracion.califMinima);
   let exacto = dividir(suma, pesos);
-  if (extra.n > 0n) {
-    exacto = menor(DIEZ, sumar(mayor(minima, exacto), extra)); // RN-124
+  if (extra.n !== 0n) {
+    exacto = menor(DIEZ, mayor(minima, sumar(mayor(minima, exacto), extra))); // RN-124 y RN-131
   }
   return {
     rubros: promedios,

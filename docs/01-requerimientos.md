@@ -57,6 +57,7 @@ Fuente de verdad de lo que el sistema debe hacer (funcionales, `RF`) y de cómo 
 | RF-112 | El docente elige un rubro y un alumno y captura en una sola pantalla todas las actividades de ese rubro para ese alumno (por ejemplo sus 15 actividades), y pasa al siguiente alumno sin volver a la lista. | M |
 | RF-110 | El docente da participaciones diarias a sus alumnos con un toque, buscándolos por nombre o número; cada grupo configura cuánto vale una participación (de 0.01 a 1.00) y los puntos se suman encima de la calificación del periodo sin pasar de 10. | M |
 | RF-111 | Dar y quitar participaciones funciona sin conexión y se sincroniza igual que la captura. | M |
+| RF-113 | Las participaciones se capturan como el pase de lista, en cualquier momento: un toque suma una, y desde la misma lista el docente da una llamada de atención (participación negativa) que exige una observación, o anota una observación suelta. Las observaciones se acumulan en la ficha del alumno. El valor de la participación se cambia solo en la configuración del grupo. | M |
 
 ### Asistencia (SPEC-10)
 

@@ -96,15 +96,20 @@ internal sealed class RepositorioEvaluacion(AulisimaDbContext db) : IRepositorio
 
     public void Agregar(Nota nota) => db.Notas.Add(nota);
 
+    public async Task<IReadOnlyList<Nota>> NotasAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        ids.Count == 0 ? [] : await db.Notas.Where(n => ids.Contains(n.Id)).ToListAsync(cancellationToken);
+
+    public void Borrar(Nota nota) => db.Notas.Remove(nota);
+
     public async Task<IReadOnlyList<Participacion>> ParticipacionesAsync(
         Guid grupoId, DateOnly desde, DateOnly hasta, CancellationToken cancellationToken) =>
         await db.Participaciones.Where(p => p.GrupoId == grupoId && p.Fecha >= desde && p.Fecha <= hasta)
             .OrderBy(p => p.Fecha).ThenBy(p => p.CreatedAt).ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyDictionary<Guid, int>> ParticipacionesDelPeriodoAsync(Guid periodoId, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyDictionary<Guid, ConteoParticipaciones>> ParticipacionesDelPeriodoAsync(Guid periodoId, CancellationToken cancellationToken) =>
         await db.Participaciones.Where(p => p.PeriodoId == periodoId).GroupBy(p => p.AlumnoId)
-            .Select(g => new { g.Key, Cantidad = g.Count() })
-            .ToDictionaryAsync(x => x.Key, x => x.Cantidad, cancellationToken);
+            .Select(g => new { g.Key, Positivas = g.Count(p => !p.Negativa), Negativas = g.Count(p => p.Negativa) })
+            .ToDictionaryAsync(x => x.Key, x => new ConteoParticipaciones(x.Positivas, x.Negativas), cancellationToken);
 
     public Task<Participacion?> ParticipacionAsync(Guid id, CancellationToken cancellationToken) =>
         db.Participaciones.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);

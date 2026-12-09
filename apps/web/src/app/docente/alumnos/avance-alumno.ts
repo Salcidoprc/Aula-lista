@@ -1,3 +1,4 @@
+import { conSigno } from '../../shared/signo';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,6 +31,7 @@ import {
   dosDecimales,
   hoy,
   indexar,
+  negativasDe,
   participacionesDe,
   resultadoAlumno,
   textoCelda,
@@ -162,17 +164,27 @@ interface NotaVista {
                   }
                 </ul>
               }
-              @if (participaciones() > 0) {
+              @if (participaciones() > 0 || negativas() > 0) {
                 <p class="extra">
                   <span class="nombre">{{ t('participaciones.titulo') }}</span>
-                  <span class="dato-suave cifras">{{
-                    participaciones() === 1
-                      ? t('participaciones.cantidad.uno')
-                      : t('participaciones.cantidad.otros', { n: participaciones() })
-                  }}</span>
+                  <span class="dato-suave cifras"
+                    >{{
+                      participaciones() === 1
+                        ? t('participaciones.cantidad.uno')
+                        : t('participaciones.cantidad.otros', { n: participaciones() })
+                    }}
+                    @if (negativas() > 0) {
+                      ·
+                      {{
+                        negativas() === 1
+                          ? t('participaciones.negativas.uno')
+                          : t('participaciones.negativas.otros', { n: negativas() })
+                      }}
+                    }
+                  </span>
                   <span class="valor-rubro cifras">{{
                     conPromedios()
-                      ? t('participaciones.puntos', { puntos: puntosExtra() })
+                      ? t('participaciones.puntos', { puntos: signo(puntosExtra()) })
                       : t('participaciones.sinPro')
                   }}</span>
                 </p>
@@ -537,6 +549,12 @@ export class AvanceAlumno {
   protected readonly participaciones = computed(() => {
     const m = this.matriz();
     return m ? participacionesDe(m, this.alumno().id) : 0;
+  });
+  protected readonly signo = conSigno;
+  /** RN-131: las llamadas de atención de la unidad, que restan de los puntos extra. */
+  protected readonly negativas = computed(() => {
+    const m = this.matriz();
+    return m ? negativasDe(m, this.alumno().id) : 0;
   });
   protected readonly puntosExtra = computed(() => {
     const r = this.resultado();
