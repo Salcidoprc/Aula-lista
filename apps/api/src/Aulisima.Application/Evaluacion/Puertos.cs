@@ -65,11 +65,16 @@ public interface IRepositorioEvaluacion
 
     void Agregar(Nota nota);
 
+    /// <summary>Las notas con esos ids (las observaciones de las participaciones negativas, RN-131).</summary>
+    Task<IReadOnlyList<Nota>> NotasAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    void Borrar(Nota nota);
+
     /// <summary>Participaciones del grupo con fecha en el rango (inclusive), por fecha y hora de creación (RN-122).</summary>
     Task<IReadOnlyList<Participacion>> ParticipacionesAsync(Guid grupoId, DateOnly desde, DateOnly hasta, CancellationToken cancellationToken);
 
-    /// <summary>Cuántas participaciones tiene cada alumno en el periodo (RN-123).</summary>
-    Task<IReadOnlyDictionary<Guid, int>> ParticipacionesDelPeriodoAsync(Guid periodoId, CancellationToken cancellationToken);
+    /// <summary>Cuántas participaciones positivas y negativas tiene cada alumno en el periodo (RN-123, RN-131).</summary>
+    Task<IReadOnlyDictionary<Guid, ConteoParticipaciones>> ParticipacionesDelPeriodoAsync(Guid periodoId, CancellationToken cancellationToken);
 
     Task<Participacion?> ParticipacionAsync(Guid id, CancellationToken cancellationToken);
 

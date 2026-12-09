@@ -187,7 +187,7 @@ internal sealed class GeneradorBoletas : IGeneradorBoletas
                     {
                         Celda(t.Cell()).Text($"Participaciones extra ({extra.Cantidad.ToString(Mx)})");
                         Celda(t.Cell()).AlignRight().Text("—").FontFamily(Cifras, Texto);
-                        Celda(t.Cell()).AlignRight().Text($"+{Cifra(extra.Puntos, 2)}").FontFamily(Cifras, Texto).SemiBold();
+                        Celda(t.Cell()).AlignRight().Text(extra.Puntos < 0m ? $"−{Cifra(-extra.Puntos, 2)}" : $"+{Cifra(extra.Puntos, 2)}").FontFamily(Cifras, Texto).SemiBold();
                     }
                 });
                 r.ConstantItem(46, Unit.Millimetre).Border(1.5f).BorderColor(Tinta).Padding(10).Column(final =>

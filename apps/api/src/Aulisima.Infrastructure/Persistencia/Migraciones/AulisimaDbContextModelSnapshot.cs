@@ -1476,6 +1476,14 @@ namespace Aulisima.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("grupo_id");
 
+                    b.Property<bool>("Negativa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("negativa");
+
+                    b.Property<Guid?>("NotaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("nota_id");
+
                     b.Property<Guid>("PeriodoId")
                         .HasColumnType("uuid")
                         .HasColumnName("periodo_id");
@@ -1492,6 +1500,9 @@ namespace Aulisima.Infrastructure.Persistencia.Migraciones
 
                     b.HasIndex("DocenteId")
                         .HasDatabaseName("ix_participacion_docente_id");
+
+                    b.HasIndex("NotaId")
+                        .HasDatabaseName("ix_participacion_nota_id");
 
                     b.HasIndex("GrupoId", "Fecha")
                         .HasDatabaseName("ix_participacion_grupo_id_fecha");
@@ -3168,6 +3179,12 @@ namespace Aulisima.Infrastructure.Persistencia.Migraciones
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_participacion_grupo_grupo_id");
+
+                    b.HasOne("Aulisima.Domain.Evaluacion.Nota", null)
+                        .WithMany()
+                        .HasForeignKey("NotaId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_participacion_nota_nota_id");
 
                     b.HasOne("Aulisima.Domain.Grupos.Periodo", null)
                         .WithMany()

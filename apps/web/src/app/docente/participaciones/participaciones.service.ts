@@ -1,8 +1,8 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Api } from '../../api/api';
-import { editarGrupo } from '../../api/fn/grupos/editar-grupo';
 import { listarParticipaciones } from '../../api/fn/participaciones/listar-participaciones';
 import { AlumnoMatrizDto } from '../../api/models/alumno-matriz-dto';
+import { CrearNota } from '../../api/models/crear-nota';
 import { GrupoDto } from '../../api/models/grupo-dto';
 import { ParticipacionDto } from '../../api/models/participacion-dto';
 import { PeriodoDto } from '../../api/models/periodo-dto';
@@ -12,19 +12,16 @@ import {
   ParticipacionEnviada,
 } from '../../core/sincronizacion/cola-sincronizacion';
 import { EvaluacionService } from '../evaluacion/evaluacion.service';
-import { GruposService } from '../grupos/grupos.service';
 
 /**
  * Participaciones extra (SPEC-03, RF-110, RF-111). Leer guarda una copia en el dispositivo; dar y quitar pasan por la
- * cola sin conexión, sin botón "Guardar". Cambiar lo que vale una es solo en línea.
+ * cola sin conexión, sin botón "Guardar". Lo que vale una se cambia en la configuración del grupo.
  */
 @Injectable({ providedIn: 'root' })
 export class ParticipacionesService {
   private readonly api = inject(Api);
   private readonly cola = inject(ColaSincronizacion);
   private readonly evaluacion = inject(EvaluacionService);
-  private readonly grupos = inject(GruposService);
-  readonly enLinea = computed(() => this.cola.estado() !== 'sin_conexion');
 
   grupo(id: string): Promise<GrupoDto> {
     return this.evaluacion.grupo(id);
@@ -54,8 +51,26 @@ export class ParticipacionesService {
     return this.cola.participacionesPendientes(grupoId);
   }
 
-  dar(grupoId: string, alumnoId: string, fecha: string, id?: string): Promise<ParticipacionEnCola> {
-    return this.cola.darParticipacion(grupoId, alumnoId, fecha, id);
+  /** Con `observacion` es negativa (RN-131). */
+  dar(
+    grupoId: string,
+    alumnoId: string,
+    fecha: string,
+    id?: string,
+    observacion?: string,
+  ): Promise<ParticipacionEnCola> {
+    return this.cola.darParticipacion(
+      grupoId,
+      alumnoId,
+      fecha,
+      id,
+      observacion !== undefined ? { observacion } : undefined,
+    );
+  }
+
+  /** Una observación suelta: la misma nota de la ficha del alumno, también sin conexión. */
+  anotar(alumnoId: string, nota: CrearNota): Promise<void> {
+    return this.cola.guardarNota(alumnoId, nota);
   }
 
   quitar(participacion: {
@@ -69,25 +84,5 @@ export class ParticipacionesService {
 
   alEnviar(oyente: (enviada: ParticipacionEnviada) => void): () => void {
     return this.cola.alEnviarParticipacion(oyente);
-  }
-
-  /** RN-121: cambia solo el valor; lo demás del grupo viaja como está. */
-  async cambiarValor(grupo: GrupoDto, valor: string): Promise<GrupoDto> {
-    const nuevo = await this.api.invoke(editarGrupo, {
-      id: grupo.id,
-      body: {
-        nombre: grupo.nombre,
-        grado: Number(grupo.grado),
-        materia: grupo.materia ?? null,
-        califMinima: grupo.califMinima,
-        califAprobatoria: grupo.califAprobatoria,
-        decimalesFinal: Number(grupo.decimalesFinal),
-        redondeo: grupo.redondeo,
-        valorRetardo: grupo.valorRetardo,
-        valorParticipacion: valor,
-      },
-    });
-    this.grupos.recordar(nuevo);
-    return nuevo;
   }
 }

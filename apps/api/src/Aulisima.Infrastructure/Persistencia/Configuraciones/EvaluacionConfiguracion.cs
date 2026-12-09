@@ -231,6 +231,8 @@ internal sealed class ParticipacionConfiguracion : IEntityTypeConfiguration<Part
         builder.HasOne<Grupo>().WithMany().HasForeignKey(p => p.GrupoId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Alumno>().WithMany().HasForeignKey(p => p.AlumnoId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Periodo>().WithMany().HasForeignKey(p => p.PeriodoId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => p.NotaId); // RN-131: la observación de una negativa
+        builder.HasOne<Nota>().WithMany().HasForeignKey(p => p.NotaId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 

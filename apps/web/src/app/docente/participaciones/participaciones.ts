@@ -8,6 +8,9 @@ export interface ParticipacionVisible {
   readonly alumnoId: string;
   readonly fecha: string;
   readonly pendiente: boolean;
+  /** RN-131: resta en lugar de sumar y trae su observación. */
+  readonly negativa: boolean;
+  readonly observacion?: string | null;
 }
 
 /**
@@ -21,37 +24,62 @@ export function conPendientes(
   const quitadas = new Set(pendientes.filter((p) => p.operacion === 'quitar').map((p) => p.id));
   const vistas: ParticipacionVisible[] = servidor
     .filter((p) => !quitadas.has(p.id))
-    .map((p) => ({ id: p.id, alumnoId: p.alumnoId, fecha: p.fecha, pendiente: false }));
+    .map((p) => ({
+      id: p.id,
+      alumnoId: p.alumnoId,
+      fecha: p.fecha,
+      pendiente: false,
+      negativa: !!p.negativa,
+      observacion: p.observacion ?? null,
+    }));
   const yaEstan = new Set(vistas.map((p) => p.id));
   for (const p of pendientes) {
     if (p.operacion === 'dar' && !yaEstan.has(p.id)) {
-      vistas.push({ id: p.id, alumnoId: p.alumnoId, fecha: p.fecha, pendiente: true });
+      vistas.push({
+        id: p.id,
+        alumnoId: p.alumnoId,
+        fecha: p.fecha,
+        pendiente: true,
+        negativa: !!p.negativa,
+        observacion: p.observacion ?? null,
+      });
     }
   }
   return vistas;
 }
 
-/** Cuántas tiene cada alumno; con fecha, solo las de ese día. */
+/**
+ * Cuántas tiene cada alumno; con fecha, solo las de ese día. Sin `negativas`, cuenta las que suman; con él, solo las
+ * negativas (RN-131).
+ */
 export function contar(
   participaciones: readonly ParticipacionVisible[],
   fecha?: string,
+  negativas = false,
 ): ReadonlyMap<string, number> {
   const cuenta = new Map<string, number>();
   for (const p of participaciones) {
-    if (fecha === undefined || p.fecha === fecha) {
+    if (p.negativa === negativas && (fecha === undefined || p.fecha === fecha)) {
       cuenta.set(p.alumnoId, (cuenta.get(p.alumnoId) ?? 0) + 1);
     }
   }
   return cuenta;
 }
 
-/** La más reciente del alumno en el día: la que se quita con "Quitar una". */
-export function ultimaDelDia(
+/** Las del alumno en el día, en orden de llegada: lo que la hoja del alumno deja quitar. */
+export function delAlumnoEnElDia(
   participaciones: readonly ParticipacionVisible[],
   alumnoId: string,
   fecha: string,
-): ParticipacionVisible | undefined {
-  return participaciones.filter((p) => p.alumnoId === alumnoId && p.fecha === fecha).at(-1);
+): readonly ParticipacionVisible[] {
+  return participaciones.filter((p) => p.alumnoId === alumnoId && p.fecha === fecha);
+}
+
+/** Puntos extra netos con su signo (RN-131): las llamadas de atención restan lo que vale una. */
+export function puntosNetos(positivas: number, negativas: number, valor: string | number): string {
+  const neto = positivas - negativas;
+  const texto = puntos(Math.abs(neto), valor);
+  return neto < 0 ? `−${texto}` : `+${texto}`;
 }
 
 /** Sin acentos ni mayúsculas, para buscar "Muñoz" escribiendo "munoz". */
@@ -85,6 +113,3 @@ export function buscar(
 export function puntos(cantidad: number, valor: string | number): string {
   return ((cantidad * Math.round(Number(valor) * 100)) / 100).toFixed(2);
 }
-
-/** Valores de un toque en el diálogo (RN-121); cualquier otro de 0.01 a 1.00 se escribe. */
-export const VALORES_RAPIDOS = ['0.10', '0.25', '0.50', '1.00'] as const;

@@ -5,4 +5,6 @@ export interface DarParticipacion {
   alumnoId: string;
   fecha: (string | null);
   id: string;
+  negativa?: (boolean | null);
+  observacion?: (string | null);
 }

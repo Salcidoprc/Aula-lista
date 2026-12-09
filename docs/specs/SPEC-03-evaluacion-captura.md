@@ -17,6 +17,7 @@ Que capturar una calificación tome un toque y que el docente nunca pierda lo ca
 - Como docente, quiero anotar en el momento que un alumno participó o se distrajo, para usarlo al cerrar el periodo.
 - Como docente, quiero elegir un rubro y un alumno y capturarle todas las actividades de ese rubro de un jalón (por ejemplo las 15 de Actividades), y pasar al siguiente alumno, cuando reviso cuadernos o portafolios alumno por alumno.
 - Como docente, quiero buscar rápido a un alumno en clase y darle una participación que le sume puntos extra a su calificación del periodo, con el valor que yo elija para el grupo.
+- Como docente, quiero darle a un alumno una llamada de atención en el momento, con lo que pasó, y que se vaya juntando en su ficha.
 
 ## Escala y cálculo
 
@@ -61,16 +62,24 @@ Puntos que el docente da en clase y que se suman encima de la calificación ordi
 
 | ID | Regla |
 | --- | --- |
-| RN-121 | Cada grupo tiene un valor por participación de 0.01 a 1.00 punto, con hasta 2 decimales; por defecto 0.10. Se cambia en la configuración del grupo o desde la pantalla de participaciones. Un valor fuera de rango se rechaza con `configuracion_calificacion_invalida`. |
+| RN-121 | Cada grupo tiene un valor por participación de 0.01 a 1.00 punto, con hasta 2 decimales; por defecto 0.10. Se cambia solo en la configuración del grupo (RF-113); la pantalla de participaciones lo muestra y lleva a la configuración. Un valor fuera de rango se rechaza con `configuracion_calificacion_invalida`. |
 | RN-122 | Una participación es un registro de un alumno activo en una fecha. La fecha decide la unidad (periodo) a la que pertenece; fuera de toda unidad se rechaza con `fecha_fuera_de_unidad`. Se pueden dar varias al mismo alumno el mismo día. Su id lo genera el cliente: reenviarla no la duplica. |
 | RN-123 | Puntos extra del periodo = participaciones del alumno en la unidad × valor vigente del grupo (RN-121). Cambiar el valor recalcula los promedios; una boleta emitida no cambia (RN-051). |
 | RN-124 | Calificación con extra: a la calificación ordinaria (RN-033, ya sin bajar de la mínima, RN-034) se le suman los puntos extra y el resultado nunca pasa de 10. Después se redondea como dice RN-035. Sin puntos extra, el resultado es el de siempre. Si el alumno no tiene calificación ordinaria (ningún rubro con datos), las participaciones no crean una. Ejemplo: ordinaria 8.10 con 4 participaciones de 0.10 da 8.50; ordinaria 9.80 con 5 participaciones de 0.10 da 10.00. |
 | RN-125 | Las participaciones se dan y se quitan mientras la unidad admita captura: también durante el cierre (la observación del alumno se marca "datos cambiaron", RN-037) y nunca con la unidad cerrada (`periodo_cerrado`) ni el grupo archivado (`grupo_archivado`). |
-| RN-126 | La boleta guarda en su foto cuántas participaciones tuvo el alumno y cuántos puntos sumaron (renglón "Participaciones extra" bajo los rubros). El Excel agrega las columnas "Participaciones" y "Puntos extra". El tutor ve el renglón de la boleta publicada, nunca las participaciones sueltas por fecha (RN-064). |
+| RN-126 | La boleta guarda en su foto cuántas participaciones tuvo el alumno y cuántos puntos sumaron (renglón "Participaciones extra" bajo los rubros). El Excel agrega las columnas "Participaciones" y "Puntos extra". El tutor ve el renglón de la boleta publicada, nunca las participaciones sueltas por fecha (RN-064). Con llamadas de atención (RN-131) la boleta y el Excel muestran las participaciones netas (las que suman menos las llamadas, puede ser negativo) y sus puntos con signo; el tutor nunca ve las llamadas sueltas ni sus observaciones. |
+| RN-131 | Una **llamada de atención** es una participación negativa: un registro como el de RN-122 con su observación obligatoria (texto de 1 a 1,000 caracteres; sin ella se rechaza con `observacion_requerida`). La observación se guarda en la misma operación como nota del alumno con etiqueta "conducta" en la unidad de la fecha, así se acumula en su ficha y alimenta el borrador de observación como cualquier nota (SPEC-04, seudonimizada). Cada llamada resta lo que vale una participación: puntos extra = (participaciones − llamadas) × valor, que pueden ser negativos y bajar la calificación ordinaria, pero la calificación con extra nunca queda por debajo de la mínima del grupo (RN-034) ni pasa de 10. Ejemplo: ordinaria 7.50 con 1 participación y 3 llamadas de 0.10 da 7.30; ordinaria 5.20 con 4 llamadas de 0.10 da 5.00 (la mínima). Quitar la llamada borra también su nota. Las reglas de captura (RN-125) y sin conexión (RF-111) son las mismas. |
+| RN-132 | Una **observación suelta** desde la pantalla de participaciones es una nota del alumno (sección "Notas por alumno") en la unidad del día, sin etiqueta y sin efecto en la calificación. Se guarda sin conexión como las notas. |
 
-**Pantalla Participaciones (pestaña del grupo):** el día (hoy por defecto, con flechas y calendario como la asistencia), el valor de cada participación con "Cambiar", un buscador por nombre o número de lista y la lista del grupo. Tocar la fila de un alumno le suma una participación; la fila muestra cuántas lleva hoy y cuántos puntos suma en la unidad. "Quitar una" aparece en la fila cuando el alumno tiene participaciones ese día. En computadora, escribir en el buscador y presionar Enter suma una al único alumno que coincide. Nada se anima al sumar (reglas/07, acciones repetidas): solo cambian el número y el fondo de la fila. Funciona sin conexión como la asistencia (RF-111).
+**Pantalla Participaciones (pestaña del grupo), como el pase de lista (RF-113):** el día (hoy por defecto, con flechas y calendario como la asistencia), el valor de cada participación con un enlace a la configuración (ahí se cambia), un buscador por nombre o número de lista y la lista del grupo. Cada fila tiene tres acciones:
 
-**Dónde se ven los puntos:** la pantalla de participaciones muestra a todos los planes cuántas lleva cada alumno y sus puntos (participaciones × valor), porque es la captura. La calificación con los puntos sumados sale donde salen los promedios (Pro, RN-097): en la tabla, una columna "Extra" antes de la calificación de la unidad cuando alguien tiene participaciones; en la ficha del alumno, un renglón "Participaciones extra" bajo los rubros.
+- Tocar la fila suma una participación. La fila muestra cuántas lleva hoy, cuántas llamadas de atención lleva hoy y, de la unidad, cuántas lleva y los puntos netos. En computadora, escribir en el buscador y presionar Enter suma una al único alumno que coincide.
+- "−" abre la hoja del alumno en "Llamada de atención": pide qué pasó (obligatorio) y la guarda (RN-131).
+- La nota abre la misma hoja en "Observación": texto libre que queda en la ficha (RN-132).
+
+La hoja del alumno (hoja inferior en el celular, diálogo en computadora) muestra además lo de hoy, participaciones y llamadas con su observación, cada una con "Quitar", y un enlace a su ficha. El resumen del día cuenta participaciones, alumnos que participaron y llamadas de atención. Nada se anima al sumar (reglas/07, acciones repetidas): solo cambian el número y el fondo de la fila; la hoja usa la transición del catálogo. Funciona sin conexión como la asistencia (RF-111).
+
+**Dónde se ven los puntos:** la pantalla de participaciones muestra a todos los planes cuántas lleva cada alumno y sus puntos (participaciones × valor), porque es la captura. La calificación con los puntos sumados sale donde salen los promedios (Pro, RN-097): en la tabla, una columna "Extra" antes de la calificación de la unidad cuando alguien tiene participaciones; en la ficha del alumno, un renglón "Participaciones extra" bajo los rubros, con las llamadas de atención junto al conteo. Las observaciones de las llamadas se ven en "Notas y observaciones" de la ficha con la etiqueta "Conducta".
 
 ## Captura por alumno
 
@@ -107,21 +116,22 @@ Diseño y transiciones según `reglas/07-diseno-y-movimiento.md` (Impeccable com
 | `PUT /api/v1/calificaciones` | Lote de celdas `{actividadId, alumnoId o equipoId, valor o criterios[], marca, version}` con `Idempotency-Key`; por equipo (`alumnoId` vacío) escribe a cada integrante no ajustado (RN-115) y la primera vez guarda la composición (RN-116). Calificar por separado a un integrante marca su celda `ajustada`; vaciarla la regresa al equipo |
 | `GET` / `PUT /api/v1/grupos/{id}/equipos` | Lee y reemplaza los equipos del grupo (RN-114): cada equipo con `id` se conserva, sin `id` es nuevo y el que falta se quita. Nombres distintos de hasta 40 caracteres, hasta 30 equipos; un alumno en dos equipos responde `equipos_invalidos` |
 | `GET` / `POST /api/v1/alumnos/{id}/notas` | Lista y crea notas `{id, periodoId, texto, etiqueta, fecha}`. El `id` lo genera el cliente: reenviar la misma nota no la duplica |
-| `GET /api/v1/grupos/{id}/participaciones` | Participaciones del grupo `{id, alumnoId, fecha}`, con `desde` y `hasta` opcionales (inclusive) |
-| `POST /api/v1/grupos/{id}/participaciones` | Da una participación `{id, alumnoId, fecha}` (RN-122); sin fecha, hoy. Un `id` que ya llegó responde la guardada |
-| `DELETE /api/v1/participaciones/{id}` | Quita una participación (RN-125). Una que no existe o es ajena responde 404 |
+| `GET /api/v1/grupos/{id}/participaciones` | Participaciones del grupo `{id, alumnoId, fecha, negativa, observacion}`, con `desde` y `hasta` opcionales (inclusive) |
+| `POST /api/v1/grupos/{id}/participaciones` | Da una participación `{id, alumnoId, fecha, negativa?, observacion?}` (RN-122); sin fecha, hoy. Con `negativa: true` es una llamada de atención y exige `observacion` (RN-131). Un `id` que ya llegó responde la guardada |
+| `DELETE /api/v1/participaciones/{id}` | Quita una participación (RN-125); si es llamada de atención, también su nota (RN-131). Una que no existe o es ajena responde 404 |
 | `POST /api/v1/sincronizacion` | Recibe la cola sin conexión (hasta 100 cambios con UUID único; ver arquitectura). Responde `aplicadas` y `rechazadas` con su código y la celda vigente |
 
 La captura por alumno (RF-112) no tiene ruta propia: lee la matriz del periodo y manda sus celdas por la misma cola con `vista: "alumno"`, que solo alimenta la métrica de captura (SPEC-09).
 
-Códigos de error de este módulo: `pesos_no_suman_100`, `pesos_criterios_no_suman_100`, `rubros_invalidos`, `criterios_invalidos`, `tipo_rubro_invalido`, `forma_invalida`, `minima_invalida`, `forma_con_calificaciones`, `borrado_requiere_confirmacion`, `periodo_en_cierre`, `periodo_cerrado`, `periodo_con_rubros`, `actividad_invalida`, `fecha_fuera_de_unidad`, `rubro_sin_actividades`, `calificacion_fuera_de_rango`, `calificacion_invalida`, `calificacion_menor_a_minima`, `calificaciones_menores_a_minima`, `marca_invalida`, `criterio_inexistente`, `celda_inexistente`, `equipos_invalidos`, `nota_invalida`, `participacion_invalida`, `alumno_dado_de_baja`, `grupo_con_calificaciones` (borrar grupo, SPEC-02) y `unidad_con_datos` (quitar una unidad con rubros, SPEC-02).
+Códigos de error de este módulo: `pesos_no_suman_100`, `pesos_criterios_no_suman_100`, `rubros_invalidos`, `criterios_invalidos`, `tipo_rubro_invalido`, `forma_invalida`, `minima_invalida`, `forma_con_calificaciones`, `borrado_requiere_confirmacion`, `periodo_en_cierre`, `periodo_cerrado`, `periodo_con_rubros`, `actividad_invalida`, `fecha_fuera_de_unidad`, `rubro_sin_actividades`, `calificacion_fuera_de_rango`, `calificacion_invalida`, `calificacion_menor_a_minima`, `calificaciones_menores_a_minima`, `marca_invalida`, `criterio_inexistente`, `celda_inexistente`, `equipos_invalidos`, `nota_invalida`, `participacion_invalida`, `observacion_requerida`, `alumno_dado_de_baja`, `grupo_con_calificaciones` (borrar grupo, SPEC-02) y `unidad_con_datos` (quitar una unidad con rubros, SPEC-02).
 
 ## Casos borde
 
 - Valor fuera de rango (por ejemplo 11 o -1): se rechaza en la UI y en la API con `calificacion_fuera_de_rango`.
 - Dos dispositivos editan la misma celda sin conexión: gana la última que llega al servidor; el otro dispositivo ve el valor actualizado al sincronizar.
 - Se borra una actividad con calificaciones: se pide confirmación y se recalculan promedios.
-- Se toca dos veces por error a un alumno en Participaciones: "Quitar una" borra la más reciente de ese día, también sin conexión. Si aún no se enviaba, solo se quita de la cola.
+- Se toca dos veces por error a un alumno en Participaciones: en su hoja, "Quitar" borra esa participación, también sin conexión. Si aún no se enviaba, solo se quita de la cola.
+- Más llamadas de atención que participaciones: los puntos extra quedan negativos y bajan la calificación, sin pasar de la mínima (RN-131).
 - Un alumno con muchas participaciones: el tope de 10 aplica a la calificación, no al conteo; las participaciones siguen registradas.
 - El docente sin conexión por más de 7 días: la cola se conserva; se muestra una advertencia a partir del día 3.
 
@@ -149,6 +159,11 @@ Códigos de error de este módulo: `pesos_no_suman_100`, `pesos_criterios_no_sum
 - Dado un docente sin conexión, cuando da 5 participaciones y quita 1, entonces al volver la red el servidor tiene 4 y ninguna duplicada.
 - Dada una boleta generada de un alumno con 3 participaciones de 0.25, entonces la boleta y el Excel muestran 3 participaciones y 0.75 puntos extra.
 - Dada una unidad cerrada, cuando el docente intenta dar una participación con fecha en ella, entonces se rechaza con `periodo_cerrado`.
+- RN-131: dada una llamada de atención sin observación, entonces se rechaza con `observacion_requerida` y no se guarda nada.
+- RN-131: dado un alumno con ordinaria 8.00, 5 participaciones y 2 llamadas de atención de 0.10, entonces su calificación del periodo es 8.30 y su ficha tiene las 2 observaciones con etiqueta "conducta".
+- RN-131: dado un alumno con ordinaria 7.50, 1 participación y 3 llamadas de 0.10, entonces sus puntos extra son −0.20 y su calificación es 7.30; con muchas llamadas más, su calificación se queda en la mínima del grupo.
+- RN-131: cuando el docente quita una llamada de atención, entonces se borra también su observación de la ficha.
+- RN-132: cuando el docente guarda una observación suelta desde Participaciones, aun sin conexión, entonces aparece en "Notas y observaciones" de la ficha y la calificación no cambia.
 - Dado un rubro Actividades con 15 actividades, cuando el docente abre "Capturar por alumno" y elige a un alumno, entonces ve las 15 actividades con su celda y puede capturarlas todas sin salir de la pantalla (RF-112, RN-127).
 - Dado que el docente captura la última actividad de un alumno, cuando confirma, entonces el foco pasa a "Siguiente alumno" y al tocarlo la pantalla muestra al siguiente por número de lista (RN-127).
 - Dado un rubro por cumplimiento, cuando el docente marca ✓ en una actividad desde la captura por alumno, entonces esa celda vale 10 y la vista por actividad muestra lo mismo (RN-128).

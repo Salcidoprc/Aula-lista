@@ -12,6 +12,7 @@ interface Caso {
     valorParticipacion?: string;
   };
   participaciones?: number;
+  negativas?: number;
   rubros: RubroCalculo[];
   esperado: {
     rubros: Record<string, string | null>;
@@ -49,7 +50,12 @@ const comparar = (valor: ReturnType<typeof fraccion> | null, esperado: string | 
 describe('Cálculo de calificaciones con los vectores compartidos (RN-036)', () => {
   for (const caso of vectores.casos as unknown as Caso[]) {
     it(caso.nombre, () => {
-      const resultado = calcularPeriodo(rubros(caso), caso.configuracion, caso.participaciones);
+      const resultado = calcularPeriodo(
+        rubros(caso),
+        caso.configuracion,
+        caso.participaciones,
+        caso.negativas,
+      );
       for (const [id, esperado] of Object.entries(caso.esperado.rubros)) {
         const promedio = resultado.rubros.get(id) ?? null;
         comparar(promedio && redondear(promedio, 2, 'cercano'), esperado);

@@ -1,7 +1,14 @@
 import { AlumnoMatrizDto } from '../../api/models/alumno-matriz-dto';
 import { ParticipacionEnCola } from '../../core/sincronizacion/almacen-local';
 import { leerValorParticipacion } from '../grupos/configuracion-grupo';
-import { buscar, conPendientes, contar, puntos, ultimaDelDia } from './participaciones';
+import {
+  buscar,
+  conPendientes,
+  contar,
+  delAlumnoEnElDia,
+  puntos,
+  puntosNetos,
+} from './participaciones';
 
 const alumno = (
   id: string,
@@ -61,7 +68,7 @@ describe('participaciones extra (SPEC-03)', () => {
     expect(contar(vistas, '2026-11-17').get('b')).toBe(1);
   });
 
-  it('RF-111: "Quitar una" quita la última del día', () => {
+  it('RF-111: la hoja del alumno muestra lo del día en orden de llegada', () => {
     const vistas = conPendientes(
       [
         { id: 'x', alumnoId: 'a', fecha: '2026-11-17' },
@@ -69,8 +76,39 @@ describe('participaciones extra (SPEC-03)', () => {
       ],
       [],
     );
-    expect(ultimaDelDia(vistas, 'a', '2026-11-17')?.id).toBe('y');
-    expect(ultimaDelDia(vistas, 'a', '2026-11-16')).toBeUndefined();
+    expect(delAlumnoEnElDia(vistas, 'a', '2026-11-17').map((p) => p.id)).toEqual(['x', 'y']);
+    expect(delAlumnoEnElDia(vistas, 'a', '2026-11-16')).toEqual([]);
+  });
+
+  it('RN-131: las negativas se cuentan aparte, con su observación, también sin señal', () => {
+    const vistas = conPendientes(
+      [
+        { id: 'x', alumnoId: 'a', fecha: '2026-11-17' },
+        { id: 'n', alumnoId: 'a', fecha: '2026-11-17', negativa: true, observacion: 'Interrumpió' },
+      ],
+      [
+        {
+          ...cola('p', 'a', 'dar'),
+          negativa: true,
+          observacion: 'No trajo material',
+        },
+      ],
+    );
+    expect(contar(vistas).get('a')).toBe(1);
+    expect(contar(vistas, undefined, true).get('a')).toBe(2);
+    expect(vistas.find((p) => p.id === 'p')).toEqual(
+      expect.objectContaining({
+        negativa: true,
+        pendiente: true,
+        observacion: 'No trajo material',
+      }),
+    );
+  });
+
+  it('RN-131: las llamadas de atención restan lo que vale una participación', () => {
+    expect(puntosNetos(5, 2, '0.10')).toBe('+0.30');
+    expect(puntosNetos(1, 3, '0.25')).toBe('−0.50');
+    expect(puntosNetos(0, 0, '0.25')).toBe('+0.00');
   });
 
   it('RN-122: los puntos son participaciones por el valor, con dos decimales', () => {
